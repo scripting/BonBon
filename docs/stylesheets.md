@@ -58,6 +58,7 @@ The page is always built the same way:
 2. `.page` is the reading column. Set its width and center it here.
 3. Inside it are the elements Markdown makes: `h1` through `h6`, `p`, `a`, `img`, `ul`, `ol`, `li`, `blockquote`, `code`, `pre`, `hr`, `table`, `th`, `td`, `strong`, `em`.
 4. There are no classes to learn. A Markdown page has none, and HTML a writer puts in a page is removed.
+5. One thing BonBon adds has a name: `.buttonEditThisPage`, the Edit this Page button, which shows after the text of a page you can edit. It's gray, the way Manila's was, unless your stylesheet says otherwise.
 
 That's the whole list. A stylesheet that styles those elements is complete.
 

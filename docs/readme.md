@@ -30,6 +30,8 @@ Text files are shown as the text they contain, unless it's one of the types we k
 
 A page handler teaches BonBon to show another kind of file. See [Page handlers](handlers.md).
 
+BonBon doesn't have an editor, it sends you to one and the editor sends you back. To write from BonBon, choose New post. Under a post that's yours there's an Edit this Page button. What an editor has to do to work this way is in [Editors and BonBon](editors.md).
+
 For any other kind of file, BonBon shows a page that offers it as a download.
 
 Code is never executed as the result of a user viewing it in the BB.
