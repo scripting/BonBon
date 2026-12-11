@@ -29,6 +29,7 @@ var config = {
 		},
 	ctSecsHandlerTimeout: 5, //11/19/26 by CC -- how long a page handler has to answer before the page is shown without it
 	urlForNewPost: "https://chat.bonbon.md/", //12/8/26 by CC -- where New Post in the three-dot menu takes you, the reader's editor; Dave's name, and his point: "it says it could be something other than rss.chat". See THE EDITOR
+	blogsDomain: "bonbon.md", //12/11/26 by CC -- what goes after the person's name in the address of their blog, for the editor in urlForNewPost: bull's blog is bull.bonbon.md. The builder's name for the same thing, in its config.json (Dave's yes). It's how BonBon knows where a new person's blog is before it has seen a page of theirs; see getBlogForEditor in index.js
 	flOpenPdfsInSystemViewer: false, //11/21/26 by CC -- a PDF shows in the tab, as it does in the historic browsers; true hands it to the system's PDF viewer instead (Dave; the name is his to approve, and he did). There's no UI for it yet, it's set in config.json in the data folder
 	flCalendar: false //10/17/26 by CC -- the calendar beside the text when the site has a table of contents. 10/18: off by default and gone from the UI (Dave: "reader-hostile"); the code stays for when we come back to it
 	};

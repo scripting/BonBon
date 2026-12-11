@@ -18,5 +18,6 @@
 		},
 	"ctSecsHandlerTimeout": 5,
 	"flOpenPdfsInSystemViewer": false,
-	"urlForNewPost": "https://chat.bonbon.md/"
+	"urlForNewPost": "https://chat.bonbon.md/",
+	"blogsDomain": "bonbon.md"
 	}

@@ -15,7 +15,7 @@
 	<head>
 		<title>BonBon</title>
 		<dateCreated>Mon, 12 Oct 2026 16:14:47 GMT</dateCreated>
-		<dateModified>Fri, 11 Dec 2026 15:23:16 GMT</dateModified>
+		<dateModified>Fri, 11 Dec 2026 18:13:00 GMT</dateModified>
 		<ownerId>http://davewiner.com/</ownerId>
 		</head>
 	<body>
@@ -23,7 +23,7 @@
 			<outline text="{">
 				<outline text="&quot;name&quot;: &quot;mdbrowser&quot;,"/>
 				<outline text="&quot;productName&quot;: &quot;BonBon&quot;,"/>
-				<outline text="&quot;version&quot;: &quot;0.6.63&quot;,"/>
+				<outline text="&quot;version&quot;: &quot;0.6.64&quot;,"/>
 				<outline text="&quot;description&quot;: &quot;A browser for a web made of Markdown files.&quot;,"/>
 				<outline text="&quot;main&quot;: &quot;main.js&quot;,"/>
 				<outline text="&quot;scripts&quot;: {">
@@ -68,7 +68,8 @@
 					</outline>
 				<outline text="&quot;ctSecsHandlerTimeout&quot;: 5,"/>
 				<outline text="&quot;flOpenPdfsInSystemViewer&quot;: false,"/>
-				<outline text="&quot;urlForNewPost&quot;: &quot;https://chat.bonbon.md/&quot;"/>
+				<outline text="&quot;urlForNewPost&quot;: &quot;https://chat.bonbon.md/&quot;,"/>
+				<outline text="&quot;blogsDomain&quot;: &quot;bonbon.md&quot;"/>
 				<outline text="}"/>
 				</outline>
 			</outline>
@@ -106,6 +107,7 @@
 					</outline>
 				<outline text="ctSecsHandlerTimeout: 5, //11/19/26 by CC -- how long a page handler has to answer before the page is shown without it"/>
 				<outline text="urlForNewPost: &quot;https://chat.bonbon.md/&quot;, //12/8/26 by CC -- where New Post in the three-dot menu takes you, the reader&apos;s editor; Dave&apos;s name, and his point: &quot;it says it could be something other than rss.chat&quot;. See THE EDITOR"/>
+				<outline text="blogsDomain: &quot;bonbon.md&quot;, //12/11/26 by CC -- what goes after the person&apos;s name in the address of their blog, for the editor in urlForNewPost: bull&apos;s blog is bull.bonbon.md. The builder&apos;s name for the same thing, in its config.json (Dave&apos;s yes). It&apos;s how BonBon knows where a new person&apos;s blog is before it has seen a page of theirs; see getBlogForEditor in index.js"/>
 				<outline text="flOpenPdfsInSystemViewer: false, //11/21/26 by CC -- a PDF shows in the tab, as it does in the historic browsers; true hands it to the system&apos;s PDF viewer instead (Dave; the name is his to approve, and he did). There&apos;s no UI for it yet, it&apos;s set in config.json in the data folder"/>
 				<outline text="flCalendar: false //10/17/26 by CC -- the calendar beside the text when the site has a table of contents. 10/18: off by default and gone from the UI (Dave: &quot;reader-hostile&quot;); the code stays for when we come back to it"/>
 				<outline text="};"/>
@@ -5052,6 +5054,40 @@
 					</outline>
 				<outline text="}"/>
 				</outline>
+			<outline text="function getDomainNameForPerson (screenname) { //12/11/26 by CC -- the part of a blog&apos;s address that&apos;s the person: lowercase, and anything that can&apos;t be in a domain name is a hyphen. Copied from the builder, bonbonsitebuilder.js, which is what names the blogs">
+				<outline text="return (String (screenname).toLowerCase ().replace (/[^a-z0-9\-]/g, &quot;-&quot;).replace (/^-+/, &quot;&quot;).replace (/-+$/, &quot;&quot;));"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function getBlogForEditor (editorDomain) { //12/11/26 by CC -- the home page of the reader&apos;s blog, or undefined when we can&apos;t know it"/>
+			<outline text="">
+				<outline text="/*  Dave tried the trip as a new person, bull, before writing to his">
+					<outline text="friends. We learn where a blog is from seeing a page that&apos;s the"/>
+					<outline text="reader&apos;s, and a new person hasn&apos;t seen one. So bull&apos;s first post"/>
+					<outline text="was drawn in the tab of the page he&apos;d been reading, and his edit"/>
+					<outline text="came back to that page. Now, for the editor in urlForNewPost, the"/>
+					<outline text="blog is the person&apos;s name in front of blogsDomain, config.json&apos;s,"/>
+					<outline text="the builder&apos;s name for it and the builder&apos;s rule.  */"/>
+					</outline>
+				</outline>
+			<outline text="">
+				<outline text="var urlBlog = editorState.blogs [editorDomain];"/>
+				<outline text="if (!isWebUrl (urlBlog)) {">
+					<outline text="urlBlog = undefined;"/>
+					<outline text="const screenname = editorState.accounts [editorDomain];"/>
+					<outline text="const flOurEditor = isWebUrl (config.urlForNewPost) &amp;&amp; (getUrlDomain (config.urlForNewPost) === editorDomain);"/>
+					<outline text="if (flOurEditor &amp;&amp; (screenname !== undefined) &amp;&amp; (typeof config.blogsDomain === &quot;string&quot;) &amp;&amp; (config.blogsDomain.length &gt; 0)) {">
+						<outline text="const theName = getDomainNameForPerson (screenname);"/>
+						<outline text="if (theName.length &gt; 0) {">
+							<outline text="urlBlog = &quot;https://&quot; + theName + &quot;.&quot; + config.blogsDomain + &quot;/&quot;;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="return (urlBlog);"/>
+				<outline text="}"/>
+				</outline>
 			<outline text="function newPostCommand () { //New Post in the three-dot menu: the reader&apos;s editor, coming back to their blog&apos;s home page; before we know where their blog is, to the page they&apos;re on">
 				<outline text="if (!isWebUrl (config.urlForNewPost)) {">
 					<outline text="alertDialog (&quot;Can&apos;t start a new post because there&apos;s no address for your editor, urlForNewPost, in config.json in the data folder.&quot;);"/>
@@ -5059,7 +5095,7 @@
 					<outline text="}"/>
 					</outline>
 				<outline text="const editorDomain = getUrlDomain (config.urlForNewPost);"/>
-				<outline text="var urlPage = editorState.blogs [editorDomain];"/>
+				<outline text="var urlPage = getBlogForEditor (editorDomain); //12/11/26 by CC"/>
 				<outline text="if (!isWebUrl (urlPage)) {">
 					<outline text="urlPage = currentTab ().url;"/>
 					<outline text="}"/>
@@ -5414,8 +5450,17 @@
 				</outline>
 			<outline text="function returnFromEditor (theReturn) { //the reader is back from the editor: the page they left, in the tab it&apos;s in if it&apos;s still open, and its new text as soon as the host has it. 12/10/26: with the post on the message, feedItem, it&apos;s drawn at once, see THE POST, AT ONCE">
 				<outline text="editorState = {accounts: theReturn.accounts, blogs: theReturn.blogs};"/>
-				<outline text="const urlPage = theReturn.urlPage, feedItem = theReturn.feedItem;"/>
-				<outline text="const flNewPost = theReturn.flNewPost === true;"/>
+				<outline text="const feedItem = theReturn.feedItem;"/>
+				<outline text="var urlPage = theReturn.urlPage;"/>
+				<outline text="var flNewPost = theReturn.flNewPost === true;"/>
+				<outline text="if (flNewPost &amp;&amp; isWebUrl (config.urlForNewPost)) { //12/11/26 by CC -- a new person: when they left we didn&apos;t know their name, so we didn&apos;t know their blog. Now we do, and that&apos;s where the new post is">
+					<outline text="const urlBlog = getBlogForEditor (getUrlDomain (config.urlForNewPost));"/>
+					<outline text="if (urlBlog !== undefined) {">
+						<outline text="urlPage = urlBlog;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
 				<outline text="var ixTab = -1;"/>
 				<outline text="tabs.forEach (function (theTab, ix) {">
 					<outline text="if ((ixTab === -1) &amp;&amp; (theTab.url === urlPage)) {">
@@ -5423,6 +5468,10 @@
 						<outline text="}"/>
 						</outline>
 					<outline text="});"/>
+					</outline>
+				<outline text="if (!flNewPost &amp;&amp; (ixTab !== -1) &amp;&amp; (feedItem !== undefined) &amp;&amp; (tabs [ixTab].guidAwaitingPage !== undefined) &amp;&amp; (tabs [ixTab].guidAwaitingPage === feedItem.guid)) { //12/11/26 by CC -- they edited the new post before the blog had its page: the tab is still at the blog&apos;s address, showing the post as the editor sent it. It goes on to the post&apos;s own page, as after New post">
+					<outline text="flNewPost = true;"/>
+					<outline text="}"/>
 					</outline>
 				<outline text="const flHaveMarkdown = (feedItem !== undefined) &amp;&amp; (getFeedItemMarkdown (feedItem) !== undefined) &amp;&amp; (window.mdBrowser.renderMarkdown !== undefined);"/>
 				<outline text="if (flHaveMarkdown) {">
@@ -5453,6 +5502,10 @@
 					<outline text="showFeedItem (theTab, urlPage, feedItem, theAuthor, baseFrontMatter, function (flShown, theBody) {">
 						<outline text="updateNavButtons ();"/>
 						<outline text="if (flNewPost) {">
+							<outline text="if (flShown) {">
+								<outline text="theTab.guidAwaitingPage = feedItem.guid; //12/11/26 by CC -- cleared when the tab loads a page"/>
+								<outline text="}"/>
+								</outline>
 							<outline text="if (!watchForNewPost (theTab, urlPage, feedItem, flShown)) {">
 								<outline text="watchForEditedPage (theTab, urlPage, theTab.source, undefined, false);"/>
 								<outline text="}"/>
@@ -7347,6 +7400,7 @@
 					<outline text="in the window.  */"/>
 					</outline>
 				<outline text=""/>
+				<outline text="theTab.guidAwaitingPage = undefined; //12/11/26 by CC -- see returnFromEditor"/>
 				<outline text="theUrl = fixUrl (theUrl);"/>
 				<outline text="const urlBefore = theTab.url, htmlBefore = theTab.html, flShowSourceBefore = theTab.flShowSource; //11/12/26 by CC -- what the tab goes back to when the page doesn&apos;t come"/>
 				<outline text="stopWatching (theTab); //10/26/26 by CC -- the new page gets its own socket when it has loaded"/>

@@ -199,13 +199,40 @@ function editCommand () { //the Edit this Page button: this post, in its editor
 		window.mdBrowser.openEditor (editRec.urlForEditing, theTab.url);
 		}
 	}
+function getDomainNameForPerson (screenname) { //12/11/26 by CC -- the part of a blog's address that's the person: lowercase, and anything that can't be in a domain name is a hyphen. Copied from the builder, bonbonsitebuilder.js, which is what names the blogs
+	return (String (screenname).toLowerCase ().replace (/[^a-z0-9\-]/g, "-").replace (/^-+/, "").replace (/-+$/, ""));
+	}
+function getBlogForEditor (editorDomain) { //12/11/26 by CC -- the home page of the reader's blog, or undefined when we can't know it
+
+	/*  Dave tried the trip as a new person, bull, before writing to his
+		friends. We learn where a blog is from seeing a page that's the
+		reader's, and a new person hasn't seen one. So bull's first post
+		was drawn in the tab of the page he'd been reading, and his edit
+		came back to that page. Now, for the editor in urlForNewPost, the
+		blog is the person's name in front of blogsDomain, config.json's,
+		the builder's name for it and the builder's rule.  */
+
+	var urlBlog = editorState.blogs [editorDomain];
+	if (!isWebUrl (urlBlog)) {
+		urlBlog = undefined;
+		const screenname = editorState.accounts [editorDomain];
+		const flOurEditor = isWebUrl (config.urlForNewPost) && (getUrlDomain (config.urlForNewPost) === editorDomain);
+		if (flOurEditor && (screenname !== undefined) && (typeof config.blogsDomain === "string") && (config.blogsDomain.length > 0)) {
+			const theName = getDomainNameForPerson (screenname);
+			if (theName.length > 0) {
+				urlBlog = "https://" + theName + "." + config.blogsDomain + "/";
+				}
+			}
+		}
+	return (urlBlog);
+	}
 function newPostCommand () { //New Post in the three-dot menu: the reader's editor, coming back to their blog's home page; before we know where their blog is, to the page they're on
 	if (!isWebUrl (config.urlForNewPost)) {
 		alertDialog ("Can't start a new post because there's no address for your editor, urlForNewPost, in config.json in the data folder.");
 		return;
 		}
 	const editorDomain = getUrlDomain (config.urlForNewPost);
-	var urlPage = editorState.blogs [editorDomain];
+	var urlPage = getBlogForEditor (editorDomain); //12/11/26 by CC
 	if (!isWebUrl (urlPage)) {
 		urlPage = currentTab ().url;
 		}
@@ -484,14 +511,24 @@ function watchForEditedPage (theTab, urlPage, sourceBefore, theBody, flShown) { 
 	}
 function returnFromEditor (theReturn) { //the reader is back from the editor: the page they left, in the tab it's in if it's still open, and its new text as soon as the host has it. 12/10/26: with the post on the message, feedItem, it's drawn at once, see THE POST, AT ONCE
 	editorState = {accounts: theReturn.accounts, blogs: theReturn.blogs};
-	const urlPage = theReturn.urlPage, feedItem = theReturn.feedItem;
-	const flNewPost = theReturn.flNewPost === true;
+	const feedItem = theReturn.feedItem;
+	var urlPage = theReturn.urlPage;
+	var flNewPost = theReturn.flNewPost === true;
+	if (flNewPost && isWebUrl (config.urlForNewPost)) { //12/11/26 by CC -- a new person: when they left we didn't know their name, so we didn't know their blog. Now we do, and that's where the new post is
+		const urlBlog = getBlogForEditor (getUrlDomain (config.urlForNewPost));
+		if (urlBlog !== undefined) {
+			urlPage = urlBlog;
+			}
+		}
 	var ixTab = -1;
 	tabs.forEach (function (theTab, ix) {
 		if ((ixTab === -1) && (theTab.url === urlPage)) {
 			ixTab = ix;
 			}
 		});
+	if (!flNewPost && (ixTab !== -1) && (feedItem !== undefined) && (tabs [ixTab].guidAwaitingPage !== undefined) && (tabs [ixTab].guidAwaitingPage === feedItem.guid)) { //12/11/26 by CC -- they edited the new post before the blog had its page: the tab is still at the blog's address, showing the post as the editor sent it. It goes on to the post's own page, as after New post
+		flNewPost = true;
+		}
 	const flHaveMarkdown = (feedItem !== undefined) && (getFeedItemMarkdown (feedItem) !== undefined) && (window.mdBrowser.renderMarkdown !== undefined);
 	if (flHaveMarkdown) {
 		var theTab, sourceBefore, theAuthor, baseFrontMatter;
@@ -516,6 +553,9 @@ function returnFromEditor (theReturn) { //the reader is back from the editor: th
 		showFeedItem (theTab, urlPage, feedItem, theAuthor, baseFrontMatter, function (flShown, theBody) {
 			updateNavButtons ();
 			if (flNewPost) {
+				if (flShown) {
+					theTab.guidAwaitingPage = feedItem.guid; //12/11/26 by CC -- cleared when the tab loads a page
+					}
 				if (!watchForNewPost (theTab, urlPage, feedItem, flShown)) {
 					watchForEditedPage (theTab, urlPage, theTab.source, undefined, false);
 					}
@@ -2062,6 +2102,7 @@ function loadUrl (theTab, theUrl, flFromHistory, flKeepPlace, flFromLink) { //11
 		current one by the time it arrives. Only the current tab's page goes
 		in the window.  */
 	
+	theTab.guidAwaitingPage = undefined; //12/11/26 by CC -- see returnFromEditor
 	theUrl = fixUrl (theUrl);
 	const urlBefore = theTab.url, htmlBefore = theTab.html, flShowSourceBefore = theTab.flShowSource; //11/12/26 by CC -- what the tab goes back to when the page doesn't come
 	stopWatching (theTab); //10/26/26 by CC -- the new page gets its own socket when it has loaded
