@@ -33,7 +33,9 @@ var options = {
 	maxTwinSearchBytes: 64 * 1024, //11/21/26 by CC -- how far into an HTML page isMarkdownUrl reads, looking for the line that names its Markdown copy
 	maxPdfBytes: 30 * 1024 * 1024, //11/21/26 by CC -- a PDF bigger than this isn't shown in the tab; it gets the page that offers the download
 	flLocalFiles: false, //11/27/26 by CC -- true when a file: address may be read from this machine's disk. The app says true. The demo's server never does: it's asked for pages by anyone on the web
-	maxLocalFileBytes: 30 * 1024 * 1024 //11/27/26 by CC -- a file on disk bigger than this isn't read into the tab
+	maxLocalFileBytes: 30 * 1024 * 1024, //11/27/26 by CC -- a file on disk bigger than this isn't read into the tab
+	githubToken: undefined, //12/10/26 by CC -- when set, it goes with the questions we ask GitHub's API, and GitHub answers 5,000 an hour, not 60. The demo's server has one, from its config.json; the app has none
+	flGitHubRepos: false //12/10/26 by CC -- true when GitHub is asked what files a repo has, see BROWSING A GITHUB REPO. The app says true. The demo's server doesn't: GitHub answers 60 of those questions an hour from one address, and the demo's readers all come from one
 	};
 
 function init (userOptions) {
@@ -158,6 +160,9 @@ function httpGet (theUrl, ctRedirects, callback, acceptHeader="text/markdown", f
 		"Accept": acceptHeader,
 		"User-Agent": options.userAgent
 		};
+	if ((options.githubToken !== undefined) && (parsedUrl.protocol === "https:") && (parsedUrl.hostname.toLowerCase () === "api.github.com")) { //12/10/26 by CC -- only to GitHub's API, never to another address, a redirect included
+		theHeaders.Authorization = "Bearer " + options.githubToken;
+		}
 	var flAnswered = false; //one answer per request, whatever the connection does after we've stopped reading it
 	function answer (err, theAnswer) {
 		if (!flAnswered) {
@@ -524,6 +529,179 @@ function getGitHubRawUrl (theUrl) { //the address that gives the Markdown for a 
 	return (parsedUrl.origin + theParts.join ("/"));
 	}
 
+/*  12/10/26 by CC -- BROWSING A GITHUB REPO. Dave: "what i wanted to do
+	is put a post on scripting.com that showed how to browse any github
+	repo in bonbon." Two things make it work.
+	
+	The arrows. A page in a repo had none, because the table of contents
+	is looked for at the top of the domain, and that's GitHub's, not the
+	repo's. Now, for a page in a repo, GitHub is asked for the list of
+	the repo's files, one request per repo per run, and the Markdown
+	files in it, in GitHub's order, are the table of contents (Dave:
+	Markdown files only). A repo that has its own .well-known/toc.opml
+	gets that one instead (Dave: the repo's own wins).
+	
+	The repo's address. Typed or pasted, the address of a repo, or of a
+	folder in one, opens its readme (Dave: "if it's typed or pasted the
+	intent is obvious"). A clicked link to a repo still opens GitHub's
+	page in the reader's historic browser, where the issues and the
+	code are.
+	
+	A page in a repo ends up at raw.githubusercontent.com, where GitHub
+	sends us for the file, so the addresses in the list we make are
+	there too. If GitHub doesn't answer, or says we've asked too often,
+	the page has no arrows and the address is asked for as written; the
+	answer isn't remembered, so it's asked again on the next page.  */
+
+const urlGitHubApi = "https://api.github.com/repos/";
+const urlGitHubRawFiles = "https://raw.githubusercontent.com/";
+
+function getGitHubRepoRec (theUrl) { //{owner, repo, kind, branch, path} for an address in a GitHub repo; undefined for any other address. kind: "repo" (the repo's own address, no branch), "tree" (a folder), "blob" or "raw" (a file's page), "file" (the file itself, at raw.githubusercontent.com)
+	var parsedUrl;
+	try {
+		parsedUrl = new URL (theUrl);
+		}
+	catch (err) {
+		return (undefined);
+		}
+	const theHost = parsedUrl.hostname.toLowerCase ();
+	const theParts = []; //owner, repo, and what follows
+	parsedUrl.pathname.split ("/").forEach (function (thePart) {
+		if (thePart.length > 0) {
+			theParts.push (thePart);
+			}
+		});
+	function getPath (ixFirst) {
+		var thePath = "";
+		theParts.forEach (function (thePart, ix) {
+			if (ix >= ixFirst) {
+				if (thePath.length > 0) {
+					thePath += "/";
+					}
+				thePath += thePart;
+				}
+			});
+		return (thePath);
+		}
+	if (theHost === "raw.githubusercontent.com") {
+		if ((theParts.length >= 6) && (theParts [2] === "refs") && (theParts [3] === "heads")) {
+			return ({owner: theParts [0], repo: theParts [1], kind: "file", branch: theParts [4], path: getPath (5)});
+			}
+		if (theParts.length >= 4) {
+			return ({owner: theParts [0], repo: theParts [1], kind: "file", branch: theParts [2], path: getPath (3)});
+			}
+		return (undefined);
+		}
+	if ((theHost === "github.com") || (theHost === "www.github.com")) {
+		if (theParts.length === 2) {
+			return ({owner: theParts [0], repo: theParts [1], kind: "repo", branch: undefined, path: ""});
+			}
+		if ((theParts.length >= 4) && ((theParts [2] === "tree") || (theParts [2] === "blob") || (theParts [2] === "raw"))) {
+			return ({owner: theParts [0], repo: theParts [1], kind: theParts [2], branch: theParts [3], path: getPath (4)});
+			}
+		}
+	return (undefined);
+	}
+function getGitHubJson (theUrl, callback) { //what GitHub's API says at that address; callback (err, jstruct)
+	httpGet (theUrl, 0, function (err, theResponse) {
+		if (err) {
+			callback (err);
+			}
+		else if (theResponse.status !== 200) {
+			const message = "Can't get " + theUrl + " because GitHub answered " + theResponse.status + ".";
+			callback ({message});
+			}
+		else {
+			var jstruct;
+			try {
+				jstruct = JSON.parse (theResponse.body.toString ());
+				}
+			catch (err) {
+				callback (err);
+				return;
+				}
+			callback (undefined, jstruct);
+			}
+		}, "application/vnd.github+json");
+	}
+function getGitHubReadmeUrl (repoRec, callback) { //the address of the readme in the folder the address names; callback (urlReadme), undefined when there isn't one or GitHub didn't say
+	var urlFolder = urlGitHubApi + repoRec.owner + "/" + repoRec.repo + "/contents/" + repoRec.path;
+	if (repoRec.branch !== undefined) {
+		urlFolder += "?ref=" + repoRec.branch;
+		}
+	getGitHubJson (urlFolder, function (err, theFiles) {
+		var urlReadme;
+		if (err) {
+			console.log (err.message);
+			}
+		else if (Array.isArray (theFiles)) {
+			theFiles.forEach (function (theFile) {
+				if ((urlReadme === undefined) && (theFile.type === "file") && (typeof theFile.name === "string") && (typeof theFile.download_url === "string")) {
+					const lowerName = theFile.name.toLowerCase ();
+					if ((lowerName === "readme.md") || (lowerName === "readme.markdown")) { //any case, GitHub's convention
+						urlReadme = theFile.download_url;
+						}
+					}
+				});
+			}
+		callback (urlReadme);
+		});
+	}
+function getGitHubToc (repoRec, callback) { //the table of contents for a page in a GitHub repo: the repo's own .well-known/toc.opml when it has one, otherwise its Markdown files in GitHub's order; callback (opmltext), undefined when GitHub didn't say
+	const theKey = "github:" + (repoRec.owner + "/" + repoRec.repo).toLowerCase () + "/" + repoRec.branch; //GitHub reads the owner and repo in any case
+	const theCached = getCached (tocCache, theKey);
+	if (theCached.flCached) {
+		callback (theCached.value);
+		return;
+		}
+	const urlRepoFiles = urlGitHubRawFiles + repoRec.owner + "/" + repoRec.repo + "/" + repoRec.branch; //no slash at the end, the way an origin is written
+	getGitHubJson (urlGitHubApi + repoRec.owner + "/" + repoRec.repo + "/git/trees/" + repoRec.branch + "?recursive=1", function (err, theList) {
+		if (err || !Array.isArray (theList.tree)) {
+			console.log ("Can't make a table of contents for " + repoRec.owner + "/" + repoRec.repo + " because " + ((err) ? err.message : "GitHub's answer has no list of files in it."));
+			callback (undefined); //not remembered, see the note above
+			return;
+			}
+		var flOwnToc = false;
+		const theSubs = [];
+		theList.tree.forEach (function (theFile) {
+			if ((theFile.type === "blob") && (typeof theFile.path === "string")) {
+				const lowerPath = theFile.path.toLowerCase ();
+				if (theFile.path === ".well-known/toc.opml") {
+					flOwnToc = true;
+					}
+				if (lowerPath.endsWith (".md") || lowerPath.endsWith (".markdown")) {
+					var thePath = "";
+					theFile.path.split ("/").forEach (function (thePart) {
+						thePath += "/" + encodeURIComponent (thePart);
+						});
+					theSubs.push ({text: theFile.path, type: "link", url: urlRepoFiles + thePath});
+					}
+				}
+			});
+		function useGitHubsList () {
+			const opmltext = opml.stringify ({opml: {head: {title: repoRec.owner + "/" + repoRec.repo}, body: {subs: theSubs}}});
+			setCached (tocCache, theKey, opmltext);
+			callback (opmltext);
+			}
+		if (flOwnToc) {
+			httpGet (urlRepoFiles + "/.well-known/toc.opml", 0, function (err, theResponse) {
+				if ((!err) && (theResponse.status === 200)) {
+					expandTocIncludes (theResponse.body.toString (), urlRepoFiles, function (expandedText) {
+						setCached (tocCache, theKey, expandedText);
+						callback (expandedText);
+						});
+					}
+				else {
+					useGitHubsList ();
+					}
+				}, "text/x-opml");
+			}
+		else {
+			useGitHubsList ();
+			}
+		});
+	}
+
 /*  11/27/26 by CC -- LOCAL FILES. Open local file... in the app's File
 	menu (Dave: "it's really hard to read md files in raw code. wouldn't
 	it be nice if i could read them in bonbon"). A file: address is read
@@ -579,7 +757,7 @@ function getLocalFile (theUrl, isBodyWanted, callback) { //callback (err, theRes
 		});
 	}
 
-function getPage (theUrl, callback, flAsItCame=false) { //11/21/26: flAsItCame, for View Source: an HTML page is answered as the HTML, its Markdown copy isn't looked for. Answers {flOk, url, frontMatter, html, source}, or {flOk, kind, url, title, source or imageData}, or for kind "file" {flOk, kind, url, title, contentType, size}, or {flOk: false, url, status, message}. 11/10/26: every flOk answer has urlContentLocation when the server named the file it sent, so the shell can find a folder's address in the site's table of contents by its readme's
+function getPage (theUrl, callback, flAsItCame=false, flTyped=false) { //12/10/26: flTyped, the reader typed or pasted the address, so a GitHub repo's address opens its readme, see BROWSING A GITHUB REPO. 11/21/26: flAsItCame, for View Source: an HTML page is answered as the HTML, its Markdown copy isn't looked for. Answers {flOk, url, frontMatter, html, source}, or {flOk, kind, url, title, source or imageData}, or for kind "file" {flOk, kind, url, title, contentType, size}, or {flOk: false, url, status, message}. 11/10/26: every flOk answer has urlContentLocation when the server named the file it sent, so the shell can find a folder's address in the site's table of contents by its readme's
 	
 	/*  11/17/26 by CC -- NOT ACCEPTABLE. We ask every server for Markdown.
 		Most that have only HTML send it anyway, and a clicked link to it
@@ -667,19 +845,34 @@ function getPage (theUrl, callback, flAsItCame=false) { //11/21/26: flAsItCame, 
 		getLocalFile (theUrl, isBodyWantedForPage, gotResponse);
 		return;
 		}
-	const urlRaw = (flAsItCame) ? undefined : getGitHubRawUrl (theUrl); //11/27/26 by CC -- GITHUB'S MARKDOWN PAGES
-	if (urlRaw === undefined) {
-		askForPage (theUrl, acceptForPage);
-		}
-	else {
-		httpGet (urlRaw, 0, function (err, rawResponse) {
-			if ((!err) && (rawResponse.status === 200) && isMarkdownPage (rawResponse.url, rawResponse.contentType)) {
-				gotResponse (undefined, rawResponse);
+	function askForMarkdownAt (urlMarkdown) { //the Markdown file that stands for the address; if it isn't there, the address as it was written
+		httpGet (urlMarkdown, 0, function (err, markdownResponse) {
+			if ((!err) && (markdownResponse.status === 200) && isMarkdownPage (markdownResponse.url, markdownResponse.contentType)) {
+				gotResponse (undefined, markdownResponse);
 				}
 			else {
 				askForPage (theUrl, acceptForPage);
 				}
 			}, acceptForPage, false, isBodyWantedForPage);
+		}
+	const repoRec = (flTyped && options.flGitHubRepos && !flAsItCame) ? getGitHubRepoRec (theUrl) : undefined; //12/10/26 by CC -- BROWSING A GITHUB REPO
+	if ((repoRec !== undefined) && ((repoRec.kind === "repo") || (repoRec.kind === "tree"))) { //a repo's address, or a folder's: its readme
+		getGitHubReadmeUrl (repoRec, function (urlReadme) {
+			if (urlReadme === undefined) {
+				askForPage (theUrl, acceptForPage);
+				}
+			else {
+				askForMarkdownAt (urlReadme);
+				}
+			});
+		return;
+		}
+	const urlRaw = (flAsItCame) ? undefined : getGitHubRawUrl (theUrl); //11/27/26 by CC -- GITHUB'S MARKDOWN PAGES
+	if (urlRaw === undefined) {
+		askForPage (theUrl, acceptForPage);
+		}
+	else {
+		askForMarkdownAt (urlRaw);
 		}
 }
 
@@ -888,6 +1081,11 @@ function getToc (theUrl, callback) { //10/17/26 by CC -- the site's table of con
 		callback (undefined);
 		return;
 		}
+	const repoRec = (options.flGitHubRepos) ? getGitHubRepoRec (theUrl) : undefined; //12/10/26 by CC -- BROWSING A GITHUB REPO: a page in a repo gets the repo's table of contents, not the domain's
+	if ((repoRec !== undefined) && (repoRec.branch !== undefined)) {
+		getGitHubToc (repoRec, callback);
+		return;
+		}
 	try {
 		theOrigin = new URL (theUrl).origin;
 		}
@@ -981,7 +1179,13 @@ function emptyCaches () { //11/27/26 by CC -- start every cache over, empty. The
 	urlStatusAnswers = {};
 	}
 
+function renderMarkdown (theText) { //12/10/26 by CC -- a page's text made into what getPage answers for a Markdown page, without a request: {frontMatter, markdown, html}. For a post the reader's editor hands us, see THE POST, AT ONCE in the app's index.js
+	const thePage = frontMatter.splitFrontMatter (String (theText));
+	return ({frontMatter: thePage.frontMatter, markdown: thePage.markdown, html: markdownConverter.convertMarkdownToHtml (thePage.markdown)});
+	}
+
 exports.init = init;
+exports.renderMarkdown = renderMarkdown; //12/10/26 by CC
 exports.emptyCaches = emptyCaches; //11/27/26 by CC
 exports.httpGet = httpGet;
 exports.isMarkdownPage = isMarkdownPage;
@@ -993,3 +1197,4 @@ exports.getToc = getToc;
 exports.isMarkdownUrl = isMarkdownUrl;
 exports.getUrlStatus = getUrlStatus;
 exports.getGitHubRawUrl = getGitHubRawUrl; //11/27/26 by CC
+exports.getGitHubRepoRec = getGitHubRepoRec; //12/10/26 by CC

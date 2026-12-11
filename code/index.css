@@ -695,6 +695,21 @@ body.sourceShowing .divPageHeader > .divPageArrows, body.imageShowing .divPageHe
 	display: none; /* 11/16/26 by CC -- the magnifying glass is out of sight for everyone, Dave's rule from his own stylesheet: "i don't want to answer questions about this yet. and having the icon there will raise them", a feature held in reserve "until we need something new to show people". Search itself is all still here; take this line out to bring the button back */
 	}
 
+.buttonEditThisPage { /* 12/8/26 by CC -- EDIT THIS PAGE, Manila's button, after the text of a page the reader can edit (Dave: "the biggest coolest ad for a feature no one else does"). The look is Manila's, from his screenshot: gray, raised, sized to its words with room around them. It's the default; a stylesheet can restyle it by this name, which is Dave's. It was a pencil in the toolbar for an hour, the same day */
+	display: inline-block;
+	margin: 1.5em 0 0 0;
+	padding: 1px 6px; /* the sides were 40px for an hour; Dave: "too much horizontal padding", the old system button was snug. The number is from the trigger session's estimate of that button */
+	font-family: Verdana, Arial, Helvetica, sans-serif;
+	font-size: 13px;
+	line-height: 1.5;
+	color: black;
+	background-color: #cccccc;
+	border: 1px solid;
+	border-color: #eeeeee #777777 #777777 #eeeeee;
+	border-radius: 0;
+	cursor: pointer;
+	}
+
 /* 10/29/26 by CC -- the search button, left of the stylesheets button, and the bar it opens, the Find bar's look */
 .buttonSearch.disabled, .buttonSource.disabled {
 	color: #ccc;
@@ -775,6 +790,11 @@ body.stylesheetSwitching .divPageColumn { /* 11/3/26 by CC -- blank while a new 
 	}
 .divMoreMenuItem:hover {
 	background-color: #f0f0f0;
+	}
+.divMoreMenuItem.disabled, .divMoreMenuItem.disabled:hover { /* 12/10/26 by CC -- a command that can't be used now: Edit post on a page that isn't the reader's to edit */
+	color: #aaa;
+	background-color: transparent;
+	cursor: default;
 	}
 .divMoreMenuSeparator { /* 10/19/26 by CC -- the lines between the groups in Dave's outline */
 	height: 1px;

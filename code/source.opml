@@ -15,7 +15,7 @@
 	<head>
 		<title>BonBon</title>
 		<dateCreated>Mon, 12 Oct 2026 16:14:47 GMT</dateCreated>
-		<dateModified>Mon, 30 Nov 2026 18:45:07 GMT</dateModified>
+		<dateModified>Fri, 11 Dec 2026 15:23:16 GMT</dateModified>
 		<ownerId>http://davewiner.com/</ownerId>
 		</head>
 	<body>
@@ -23,7 +23,7 @@
 			<outline text="{">
 				<outline text="&quot;name&quot;: &quot;mdbrowser&quot;,"/>
 				<outline text="&quot;productName&quot;: &quot;BonBon&quot;,"/>
-				<outline text="&quot;version&quot;: &quot;0.6.59&quot;,"/>
+				<outline text="&quot;version&quot;: &quot;0.6.63&quot;,"/>
 				<outline text="&quot;description&quot;: &quot;A browser for a web made of Markdown files.&quot;,"/>
 				<outline text="&quot;main&quot;: &quot;main.js&quot;,"/>
 				<outline text="&quot;scripts&quot;: {">
@@ -67,7 +67,8 @@
 					<outline text="},"/>
 					</outline>
 				<outline text="&quot;ctSecsHandlerTimeout&quot;: 5,"/>
-				<outline text="&quot;flOpenPdfsInSystemViewer&quot;: false"/>
+				<outline text="&quot;flOpenPdfsInSystemViewer&quot;: false,"/>
+				<outline text="&quot;urlForNewPost&quot;: &quot;https://chat.bonbon.md/&quot;"/>
 				<outline text="}"/>
 				</outline>
 			</outline>
@@ -104,6 +105,7 @@
 					<outline text="},"/>
 					</outline>
 				<outline text="ctSecsHandlerTimeout: 5, //11/19/26 by CC -- how long a page handler has to answer before the page is shown without it"/>
+				<outline text="urlForNewPost: &quot;https://chat.bonbon.md/&quot;, //12/8/26 by CC -- where New Post in the three-dot menu takes you, the reader&apos;s editor; Dave&apos;s name, and his point: &quot;it says it could be something other than rss.chat&quot;. See THE EDITOR"/>
 				<outline text="flOpenPdfsInSystemViewer: false, //11/21/26 by CC -- a PDF shows in the tab, as it does in the historic browsers; true hands it to the system&apos;s PDF viewer instead (Dave; the name is his to approve, and he did). There&apos;s no UI for it yet, it&apos;s set in config.json in the data folder"/>
 				<outline text="flCalendar: false //10/17/26 by CC -- the calendar beside the text when the site has a table of contents. 10/18: off by default and gone from the UI (Dave: &quot;reader-hostile&quot;); the code stays for when we come back to it"/>
 				<outline text="};"/>
@@ -410,6 +412,7 @@
 				<outline text="}"/>
 				</outline>
 			<outline text=""/>
+			<outline text="var flEditPostEnabled = false; //12/10/26 by CC -- is the page in front the reader&apos;s to edit? The shell says, see setEditPostEnabled"/>
 			<outline text="function buildMenu () {">
 				<outline text="const historyMenu = [">
 					<outline text="{label: &quot;Home&quot;, accelerator: &quot;CmdOrCtrl+Shift+H&quot;, click: function () {sendCommand (&quot;goHome&quot;);}},"/>
@@ -460,6 +463,9 @@
 						<outline text="submenu: [">
 							<outline text="{label: &quot;New Tab&quot;, accelerator: &quot;CmdOrCtrl+T&quot;, click: function () {sendCommand (&quot;newTab&quot;);}},"/>
 							<outline text="{label: &quot;Close Tab&quot;, accelerator: &quot;CmdOrCtrl+W&quot;, click: function () {sendCommand (&quot;closeTab&quot;);}},"/>
+							<outline text="{type: &quot;separator&quot;},"/>
+							<outline text="{label: &quot;New post&quot;, click: function () {sendCommand (&quot;newPost&quot;);}}, //12/10/26 by CC -- the two from the three-dot menu, the same behavior (Dave); no keys, &quot;let&apos;s save them and see if they are a user feature request&quot;"/>
+							<outline text="{label: &quot;Edit post&quot;, id: &quot;editPost&quot;, enabled: flEditPostEnabled, click: function () {sendCommand (&quot;editPost&quot;);}},"/>
 							<outline text="{type: &quot;separator&quot;},"/>
 							<outline text="{label: &quot;Open local file...&quot;, click: openLocalFileCommand}, //no key, Dave 11/28/26: &quot;open local file should not be cmd-o&quot;; 11/27/26 by CC -- Dave: &quot;add a command to the File menu, before Open data file with a separator, name of command Open local file...&quot;"/>
 							<outline text="{type: &quot;separator&quot;},"/>
@@ -851,7 +857,7 @@
 				<outline text="}"/>
 				</outline>
 			<outline text=""/>
-			<outline text="ipcMain.handle (&quot;mdBrowser.getPage&quot;, function (event, theUrl, flAsItCame) { //11/21/26: flAsItCame, for View Source, see getPage in pageRequests.js">
+			<outline text="ipcMain.handle (&quot;mdBrowser.getPage&quot;, function (event, theUrl, flAsItCame, flTyped) { //12/10/26: flTyped, the reader typed or pasted the address. 11/21/26: flAsItCame, for View Source, see getPage in pageRequests.js">
 				<outline text="return (new Promise (function (resolve) {">
 					<outline text="pageRequests.getPage (theUrl, function (theResult) {">
 						<outline text="if (theResult.flOk &amp;&amp; (theResult.kind === &quot;pdf&quot;) &amp;&amp; config.flOpenPdfsInSystemViewer &amp;&amp; (flAsItCame !== true)) { //11/21/26 by CC">
@@ -872,7 +878,7 @@
 							<outline text="pageHandlers.handlePage (theUrl, theResult, resolve); //11/19/26 by CC -- a page that isn&apos;t Markdown goes to its handler, if there&apos;s one for its extension"/>
 							<outline text="}"/>
 							</outline>
-						<outline text="}, flAsItCame === true);"/>
+						<outline text="}, flAsItCame === true, flTyped === true);"/>
 						</outline>
 					<outline text="}));"/>
 					</outline>
@@ -882,6 +888,192 @@
 			<outline text="ipcMain.handle (&quot;mdBrowser.openInBrowser&quot;, function (event, theUrl) { //11/12/26 by CC -- a link to an HTML page opens in the reader&apos;s default browser (Dave); web addresses only">
 				<outline text="if ((typeof theUrl === &quot;string&quot;) &amp;&amp; ((theUrl.indexOf (&quot;http://&quot;) === 0) || (theUrl.indexOf (&quot;https://&quot;) === 0))) {">
 					<outline text="shell.openExternal (theUrl);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="});"/>
+				</outline>
+			<outline text=""/>
+			<outline text="/*  12/8/26 by CC -- THE EDITOR. Dave&apos;s design, 12/8, &quot;based on how edit">
+				<outline text="button worked in manila&quot;. BonBon doesn&apos;t have an editor, it sends you to"/>
+				<outline text="one: New Post in the three-dot menu opens the address in urlForNewPost,"/>
+				<outline text="and the Edit button in the toolbar opens the address the page gives in"/>
+				<outline text="its front matter, urlForEditing. Both open in the reader&apos;s historic"/>
+				<outline text="browser, where they&apos;re signed in."/>
+				</outline>
+			<outline text="">
+				<outline text="THE RETURN TRIP. We add urlForReturn to the editor&apos;s address, a bon://"/>
+				<outline text="address. When the post is saved the editor sends the reader there, with"/>
+				<outline text="screenname added, the reader&apos;s name on that server. That&apos;s how BonBon"/>
+				<outline text="learns who the reader is, and the Edit button is only there on a page"/>
+				<outline text="whose front matter has the same screenname (Dave: &quot;the edit button"/>
+				<outline text="signals you are authorized to edit&quot;). The editor is what really decides"/>
+				<outline text="who can change a post."/>
+				</outline>
+			<outline text="">
+				<outline text="Our return address carries a number we made up for the trip. A bon://"/>
+				<outline text="link that says screenname without a number we&apos;re waiting for is an"/>
+				<outline text="ordinary link, so a link someone else wrote can&apos;t tell BonBon who you"/>
+				<outline text="are."/>
+				</outline>
+			<outline text="">
+				<outline text="editor.json in the data folder remembers, for each editor&apos;s domain, the"/>
+				<outline text="screenname and the home page of the reader&apos;s blog (the site of a page"/>
+				<outline text="that was theirs), which is where New Post comes back to.  */"/>
+				</outline>
+			<outline text=""/>
+			<outline text="const fnameEditor = &quot;editor.json&quot;;"/>
+			<outline text="const maxEditorReturns = 20; //trips to an editor we&apos;re still waiting to hear back from; the oldest is dropped"/>
+			<outline text="var editorState; //assigned by getEditorState"/>
+			<outline text=""/>
+			<outline text="function getEditorState () {">
+				<outline text="if (editorState === undefined) {">
+					<outline text="editorState = {accounts: {}, blogs: {}, returns: []};"/>
+					<outline text="try {">
+						<outline text="const jstruct = JSON.parse (fs.readFileSync (pathTool.join (app.getPath (&quot;userData&quot;), fnameEditor)).toString ());"/>
+						<outline text="for (var x in editorState) {">
+							<outline text="if ((jstruct [x] !== undefined) &amp;&amp; (typeof jstruct [x] === &quot;object&quot;)) {">
+								<outline text="editorState [x] = jstruct [x];"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="}"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="catch (err) {">
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="return (editorState);"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function saveEditorState () {">
+				<outline text="try {">
+					<outline text="fs.writeFileSync (pathTool.join (app.getPath (&quot;userData&quot;), fnameEditor), JSON.stringify (getEditorState (), undefined, &quot;\t&quot;));"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="catch (err) {">
+					<outline text="console.log (&quot;Can&apos;t save &quot; + fnameEditor + &quot; because &quot; + err.message);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function isWebUrl (theUrl) {">
+				<outline text="return ((typeof theUrl === &quot;string&quot;) &amp;&amp; ((theUrl.indexOf (&quot;http://&quot;) === 0) || (theUrl.indexOf (&quot;https://&quot;) === 0)));"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function getEditorDomain (urlEditor) { //chat.bonbon.md for https://chat.bonbon.md/?id=12; undefined if it isn&apos;t a web address">
+				<outline text="try {">
+					<outline text="return (new URL (urlEditor).host.toLowerCase ());"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="catch (err) {">
+					<outline text="return (undefined);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function openEditor (urlEditor, urlPage, flNewPost) { //open the editor in the reader&apos;s browser, with the address that brings them back to urlPage. 12/10/26: flNewPost, it&apos;s New post, so on the way back the shell goes on to the new post&apos;s own page">
+				<outline text="if (!isWebUrl (urlEditor) || !isWebUrl (urlPage)) {">
+					<outline text="return (false);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="const theState = getEditorState ();"/>
+				<outline text="const theToken = require (&quot;crypto&quot;).randomBytes (8).toString (&quot;hex&quot;);"/>
+				<outline text="var theReturnUrl = new URL (urlPage);"/>
+				<outline text="theReturnUrl.searchParams.set (&quot;returnToken&quot;, theToken);"/>
+				<outline text="const urlForReturn = &quot;bon://&quot; + theReturnUrl.host + theReturnUrl.pathname + theReturnUrl.search;"/>
+				<outline text="var theEditorUrl = new URL (urlEditor);"/>
+				<outline text="theEditorUrl.searchParams.set (&quot;urlForReturn&quot;, urlForReturn);"/>
+				<outline text="theState.returns.push ({token: theToken, urlPage, editorDomain: getEditorDomain (urlEditor), flNewPost: flNewPost === true, when: new Date ()});"/>
+				<outline text="while (theState.returns.length &gt; maxEditorReturns) {">
+					<outline text="theState.returns.shift ();"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="saveEditorState ();"/>
+				<outline text="shell.openExternal (theEditorUrl.toString ());"/>
+				<outline text="return (true);"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function getEditorReturn (theUrl) { //is this bon:// address a reader coming back from an editor? Answers {urlPage, flChanged} or undefined">
+				<outline text="var theReturn;"/>
+				<outline text="try {">
+					<outline text="const theParsedUrl = new URL (&quot;http://&quot; + theUrl.substr (&quot;bon://&quot;.length));"/>
+					<outline text="const theToken = theParsedUrl.searchParams.get (&quot;returnToken&quot;);"/>
+					<outline text="if (theToken !== null) {">
+						<outline text="const theState = getEditorState ();"/>
+						<outline text="theState.returns.forEach (function (item, ix) {">
+							<outline text="if ((theReturn === undefined) &amp;&amp; (item.token === theToken)) {">
+								<outline text="const screenname = theParsedUrl.searchParams.get (&quot;screenname&quot;);"/>
+								<outline text="if ((screenname !== null) &amp;&amp; (screenname.length &gt; 0) &amp;&amp; (item.editorDomain !== undefined)) {">
+									<outline text="theState.accounts [item.editorDomain] = screenname;"/>
+									<outline text="}"/>
+									</outline>
+								<outline text="theReturn = {urlPage: item.urlPage, flNewPost: item.flNewPost === true, feedItem: undefined};"/>
+								<outline text="const jsontext = theParsedUrl.searchParams.get (&quot;feedItem&quot;); //12/10/26 by CC -- the post itself, the editor&apos;s own object for it (Dave: &quot;it sends the whole package&quot;); see THE POST, AT ONCE in index.js"/>
+								<outline text="if (jsontext !== null) {">
+									<outline text="try {">
+										<outline text="const jstruct = JSON.parse (jsontext);"/>
+										<outline text="if ((typeof jstruct === &quot;object&quot;) &amp;&amp; (jstruct !== null) &amp;&amp; !Array.isArray (jstruct)) {">
+											<outline text="theReturn.feedItem = jstruct;"/>
+											<outline text="}"/>
+											</outline>
+										<outline text="}"/>
+										</outline>
+									<outline text="catch (err) {">
+										<outline text="console.log (&quot;Can&apos;t use the feedItem the editor sent because it didn&apos;t parse: &quot; + err.message);"/>
+										<outline text="}"/>
+										</outline>
+									<outline text="}"/>
+									</outline>
+								<outline text="theState.returns.splice (ix, 1);"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="});"/>
+							</outline>
+						<outline text="if (theReturn !== undefined) {">
+							<outline text="saveEditorState ();"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="catch (err) {">
+					<outline text="}"/>
+					</outline>
+				<outline text="return (theReturn);"/>
+				<outline text="}"/>
+				</outline>
+			<outline text=""/>
+			<outline text="ipcMain.handle (&quot;mdBrowser.openEditor&quot;, function (event, urlEditor, urlPage, flNewPost) {">
+				<outline text="return (openEditor (urlEditor, urlPage, flNewPost));"/>
+				<outline text="});"/>
+				</outline>
+			<outline text="ipcMain.handle (&quot;mdBrowser.renderMarkdown&quot;, function (event, theText) { //12/10/26 by CC -- {frontMatter, markdown, html} for a page&apos;s text, no request">
+				<outline text="return (pageRequests.renderMarkdown (theText));"/>
+				<outline text="});"/>
+				</outline>
+			<outline text="ipcMain.handle (&quot;mdBrowser.setEditPostEnabled&quot;, function (event, flEnabled) { //12/10/26 by CC -- Edit post in the File menu">
+				<outline text="flEditPostEnabled = flEnabled === true;"/>
+				<outline text="const theMenu = Menu.getApplicationMenu ();"/>
+				<outline text="const theItem = (theMenu === null) ? null : theMenu.getMenuItemById (&quot;editPost&quot;);"/>
+				<outline text="if (theItem !== null) {">
+					<outline text="theItem.enabled = flEditPostEnabled;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="});"/>
+				</outline>
+			<outline text="ipcMain.handle (&quot;mdBrowser.getEditorState&quot;, function (event) { //{accounts, blogs}, each by the editor&apos;s domain">
+				<outline text="const theState = getEditorState ();"/>
+				<outline text="return ({accounts: theState.accounts, blogs: theState.blogs});"/>
+				<outline text="});"/>
+				</outline>
+			<outline text="ipcMain.handle (&quot;mdBrowser.setEditorBlog&quot;, function (event, editorDomain, urlBlog) { //the shell saw a page that&apos;s the reader&apos;s: its site is their blog">
+				<outline text="const theState = getEditorState ();"/>
+				<outline text="if ((typeof editorDomain === &quot;string&quot;) &amp;&amp; isWebUrl (urlBlog) &amp;&amp; (theState.blogs [editorDomain] !== urlBlog)) {">
+					<outline text="theState.blogs [editorDomain] = urlBlog;"/>
+					<outline text="saveEditorState ();"/>
 					<outline text="}"/>
 					</outline>
 				<outline text="});"/>
@@ -939,6 +1131,15 @@
 					<outline text="}"/>
 					</outline>
 				<outline text="else {">
+					<outline text="const theReturn = getEditorReturn (theUrl); //12/8/26 by CC -- the reader coming back from an editor: the page they left is shown again, fresh; see THE EDITOR"/>
+					<outline text="if (theReturn !== undefined) {">
+						<outline text="const theState = getEditorState ();"/>
+						<outline text="mainWindow.webContents.send (&quot;mdBrowser.command&quot;, &quot;returnFromEditor&quot;, {urlPage: theReturn.urlPage, flNewPost: theReturn.flNewPost, feedItem: theReturn.feedItem, accounts: theState.accounts, blogs: theState.blogs});"/>
+						<outline text="mainWindow.show ();"/>
+						<outline text="mainWindow.focus ();"/>
+						<outline text="return;"/>
+						<outline text="}"/>
+						</outline>
 					<outline text="mainWindow.webContents.send (&quot;mdBrowser.command&quot;, &quot;openUrlInNewTab&quot;, pageUrl);"/>
 					<outline text="mainWindow.show ();"/>
 					<outline text="mainWindow.focus ();"/>
@@ -953,9 +1154,111 @@
 				<outline text="});"/>
 				</outline>
 			<outline text=""/>
+			<outline text="/*  12/10/26 by CC -- BON:// ON WINDOWS AND LINUX. The Mac hands a bon://">
+				<outline text="address to the running app, the open-url event above. Windows and"/>
+				<outline text="Linux don&apos;t: they start the program again with the address on its"/>
+				<outline text="command line. So there the app allows one copy of itself; a second"/>
+				<outline text="one hands its command line to the first and quits, and the first"/>
+				<outline text="opens the address and comes to the front. That&apos;s what brings the"/>
+				<outline text="reader back from the editor. An address on the command line of the"/>
+				<outline text="first copy is opened when its window is ready."/>
+				<outline text=""/>
+				<outline text="Linux also has to be told that BonBon opens bon:// addresses, with a"/>
+				<outline text="desktop file, since BonBon arrives as a zip and nothing installs"/>
+				<outline text="one. We write it in the reader&apos;s own applications folder at startup"/>
+				<outline text="and register it."/>
+				<outline text=""/>
+				<outline text="Written without a Windows or Linux machine to try it on (Dave: &quot;let"/>
+				<outline text="the users help us&quot;). None of it runs on the Mac.  */"/>
+				</outline>
+			<outline text=""/>
+			<outline text="function getBonUrlFromArgs (theArgs) { //the bon:// address on a command line, or undefined">
+				<outline text="var urlFound;"/>
+				<outline text="theArgs.forEach (function (theArg) {">
+					<outline text="if ((urlFound === undefined) &amp;&amp; (typeof theArg === &quot;string&quot;) &amp;&amp; (theArg.toLowerCase ().indexOf (&quot;bon://&quot;) === 0)) {">
+						<outline text="urlFound = theArg;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="});"/>
+					</outline>
+				<outline text="return (urlFound);"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function registerBonOnLinux () {">
+				<outline text="try {">
+					<outline text="const folderApplications = pathTool.join (app.getPath (&quot;home&quot;), &quot;.local&quot;, &quot;share&quot;, &quot;applications&quot;);"/>
+					<outline text="const fnameDesktop = &quot;bonbon.desktop&quot;;"/>
+					<outline text="const theText = &quot;[Desktop Entry]\nType=Application\nName=BonBon\nExec=\&quot;&quot; + process.execPath + &quot;\&quot; %u\nTerminal=false\nMimeType=x-scheme-handler/bon;\n&quot;;"/>
+					<outline text="fs.mkdirSync (folderApplications, {recursive: true});"/>
+					<outline text="fs.writeFileSync (pathTool.join (folderApplications, fnameDesktop), theText);"/>
+					<outline text="require (&quot;child_process&quot;).execFile (&quot;xdg-mime&quot;, [&quot;default&quot;, fnameDesktop, &quot;x-scheme-handler/bon&quot;], function (err) {">
+						<outline text="if (err) {">
+							<outline text="console.log (&quot;Can&apos;t register bon:// addresses because xdg-mime said: &quot; + err.message);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="});"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="catch (err) {">
+					<outline text="console.log (&quot;Can&apos;t register bon:// addresses because &quot; + err.message);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="var flSecondCopy = false; //true in a copy that found another one running; it&apos;s on its way out and opens no window"/>
+			<outline text="if (process.platform !== &quot;darwin&quot;) {">
+				<outline text="if (app.requestSingleInstanceLock ()) {">
+					<outline text="app.on (&quot;second-instance&quot;, function (event, theArgs) {">
+						<outline text="const theUrl = getBonUrlFromArgs (theArgs);"/>
+						<outline text="if (theUrl === undefined) { //BonBon was started again with no address: the window comes to the front">
+							<outline text="if (mainWindow !== undefined) {">
+								<outline text="if (mainWindow.isMinimized ()) {">
+									<outline text="mainWindow.restore ();"/>
+									<outline text="}"/>
+									</outline>
+								<outline text="mainWindow.show ();"/>
+								<outline text="mainWindow.focus ();"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="}"/>
+							</outline>
+						<outline text="else {">
+							<outline text="if ((mainWindow !== undefined) &amp;&amp; mainWindow.isMinimized ()) {">
+								<outline text="mainWindow.restore ();"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="openBonUrl (theUrl);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="});"/>
+						</outline>
+					<outline text="const urlAtStart = getBonUrlFromArgs (process.argv);"/>
+					<outline text="if (urlAtStart !== undefined) {">
+						<outline text="openBonUrl (urlAtStart); //the window isn&apos;t there yet, so it waits, see urlsWaitingToOpen"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="if (process.platform === &quot;linux&quot;) {">
+						<outline text="registerBonOnLinux ();"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="else {">
+					<outline text="flSecondCopy = true;"/>
+					<outline text="app.quit ();"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text=""/>
 			<outline text="app.whenReady ().then (function () {">
+				<outline text="if (flSecondCopy) { //12/10/26 by CC -- see BON:// ON WINDOWS AND LINUX">
+					<outline text="return;"/>
+					<outline text="}"/>
+					</outline>
 				<outline text="readConfig ();"/>
-				<outline text="pageRequests.init ({maxRedirects: config.maxRedirects, userAgent: &quot;Markdown Browser/&quot; + app.getVersion (), electronNet: net, flLocalFiles: true}); //11/2/26 by CC -- what the requests need from the app; the demo&apos;s server sets its own"/>
+				<outline text="pageRequests.init ({maxRedirects: config.maxRedirects, userAgent: &quot;Markdown Browser/&quot; + app.getVersion (), electronNet: net, flLocalFiles: true, flGitHubRepos: true}); //12/10/26: flGitHubRepos //11/2/26 by CC -- what the requests need from the app; the demo&apos;s server sets its own"/>
 				<outline text="moveDataFromOldName ();"/>
 				<outline text="seedStylesheets (); //10/27/26 by CC"/>
 				<outline text="pageHandlers.init ({extensionsForTypes: config.extensionsForTypes, ctSecsHandlerTimeout: config.ctSecsHandlerTimeout}); //11/19/26 by CC"/>
@@ -1016,7 +1319,9 @@
 				<outline text="maxTwinSearchBytes: 64 * 1024, //11/21/26 by CC -- how far into an HTML page isMarkdownUrl reads, looking for the line that names its Markdown copy"/>
 				<outline text="maxPdfBytes: 30 * 1024 * 1024, //11/21/26 by CC -- a PDF bigger than this isn&apos;t shown in the tab; it gets the page that offers the download"/>
 				<outline text="flLocalFiles: false, //11/27/26 by CC -- true when a file: address may be read from this machine&apos;s disk. The app says true. The demo&apos;s server never does: it&apos;s asked for pages by anyone on the web"/>
-				<outline text="maxLocalFileBytes: 30 * 1024 * 1024 //11/27/26 by CC -- a file on disk bigger than this isn&apos;t read into the tab"/>
+				<outline text="maxLocalFileBytes: 30 * 1024 * 1024, //11/27/26 by CC -- a file on disk bigger than this isn&apos;t read into the tab"/>
+				<outline text="githubToken: undefined, //12/10/26 by CC -- when set, it goes with the questions we ask GitHub&apos;s API, and GitHub answers 5,000 an hour, not 60. The demo&apos;s server has one, from its config.json; the app has none"/>
+				<outline text="flGitHubRepos: false //12/10/26 by CC -- true when GitHub is asked what files a repo has, see BROWSING A GITHUB REPO. The app says true. The demo&apos;s server doesn&apos;t: GitHub answers 60 of those questions an hour from one address, and the demo&apos;s readers all come from one"/>
 				<outline text="};"/>
 				</outline>
 			<outline text=""/>
@@ -1169,6 +1474,10 @@
 					<outline text="&quot;Accept&quot;: acceptHeader,"/>
 					<outline text="&quot;User-Agent&quot;: options.userAgent"/>
 					<outline text="};"/>
+					</outline>
+				<outline text="if ((options.githubToken !== undefined) &amp;&amp; (parsedUrl.protocol === &quot;https:&quot;) &amp;&amp; (parsedUrl.hostname.toLowerCase () === &quot;api.github.com&quot;)) { //12/10/26 by CC -- only to GitHub&apos;s API, never to another address, a redirect included">
+					<outline text="theHeaders.Authorization = &quot;Bearer &quot; + options.githubToken;"/>
+					<outline text="}"/>
 					</outline>
 				<outline text="var flAnswered = false; //one answer per request, whatever the connection does after we&apos;ve stopped reading it"/>
 				<outline text="function answer (err, theAnswer) {">
@@ -1633,6 +1942,226 @@
 				<outline text="}"/>
 				</outline>
 			<outline text=""/>
+			<outline text="/*  12/10/26 by CC -- BROWSING A GITHUB REPO. Dave: &quot;what i wanted to do">
+				<outline text="is put a post on scripting.com that showed how to browse any github"/>
+				<outline text="repo in bonbon.&quot; Two things make it work."/>
+				<outline text=""/>
+				<outline text="The arrows. A page in a repo had none, because the table of contents"/>
+				<outline text="is looked for at the top of the domain, and that&apos;s GitHub&apos;s, not the"/>
+				<outline text="repo&apos;s. Now, for a page in a repo, GitHub is asked for the list of"/>
+				<outline text="the repo&apos;s files, one request per repo per run, and the Markdown"/>
+				<outline text="files in it, in GitHub&apos;s order, are the table of contents (Dave:"/>
+				<outline text="Markdown files only). A repo that has its own .well-known/toc.opml"/>
+				<outline text="gets that one instead (Dave: the repo&apos;s own wins)."/>
+				<outline text=""/>
+				<outline text="The repo&apos;s address. Typed or pasted, the address of a repo, or of a"/>
+				<outline text="folder in one, opens its readme (Dave: &quot;if it&apos;s typed or pasted the"/>
+				<outline text="intent is obvious&quot;). A clicked link to a repo still opens GitHub&apos;s"/>
+				<outline text="page in the reader&apos;s historic browser, where the issues and the"/>
+				<outline text="code are."/>
+				<outline text=""/>
+				<outline text="A page in a repo ends up at raw.githubusercontent.com, where GitHub"/>
+				<outline text="sends us for the file, so the addresses in the list we make are"/>
+				<outline text="there too. If GitHub doesn&apos;t answer, or says we&apos;ve asked too often,"/>
+				<outline text="the page has no arrows and the address is asked for as written; the"/>
+				<outline text="answer isn&apos;t remembered, so it&apos;s asked again on the next page.  */"/>
+				</outline>
+			<outline text=""/>
+			<outline text="const urlGitHubApi = &quot;https://api.github.com/repos/&quot;;"/>
+			<outline text="const urlGitHubRawFiles = &quot;https://raw.githubusercontent.com/&quot;;"/>
+			<outline text=""/>
+			<outline text="function getGitHubRepoRec (theUrl) { //{owner, repo, kind, branch, path} for an address in a GitHub repo; undefined for any other address. kind: &quot;repo&quot; (the repo&apos;s own address, no branch), &quot;tree&quot; (a folder), &quot;blob&quot; or &quot;raw&quot; (a file&apos;s page), &quot;file&quot; (the file itself, at raw.githubusercontent.com)">
+				<outline text="var parsedUrl;"/>
+				<outline text="try {">
+					<outline text="parsedUrl = new URL (theUrl);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="catch (err) {">
+					<outline text="return (undefined);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="const theHost = parsedUrl.hostname.toLowerCase ();"/>
+				<outline text="const theParts = []; //owner, repo, and what follows"/>
+				<outline text="parsedUrl.pathname.split (&quot;/&quot;).forEach (function (thePart) {">
+					<outline text="if (thePart.length &gt; 0) {">
+						<outline text="theParts.push (thePart);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="});"/>
+					</outline>
+				<outline text="function getPath (ixFirst) {">
+					<outline text="var thePath = &quot;&quot;;"/>
+					<outline text="theParts.forEach (function (thePart, ix) {">
+						<outline text="if (ix &gt;= ixFirst) {">
+							<outline text="if (thePath.length &gt; 0) {">
+								<outline text="thePath += &quot;/&quot;;"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="thePath += thePart;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="});"/>
+						</outline>
+					<outline text="return (thePath);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="if (theHost === &quot;raw.githubusercontent.com&quot;) {">
+					<outline text="if ((theParts.length &gt;= 6) &amp;&amp; (theParts [2] === &quot;refs&quot;) &amp;&amp; (theParts [3] === &quot;heads&quot;)) {">
+						<outline text="return ({owner: theParts [0], repo: theParts [1], kind: &quot;file&quot;, branch: theParts [4], path: getPath (5)});"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="if (theParts.length &gt;= 4) {">
+						<outline text="return ({owner: theParts [0], repo: theParts [1], kind: &quot;file&quot;, branch: theParts [2], path: getPath (3)});"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="return (undefined);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="if ((theHost === &quot;github.com&quot;) || (theHost === &quot;www.github.com&quot;)) {">
+					<outline text="if (theParts.length === 2) {">
+						<outline text="return ({owner: theParts [0], repo: theParts [1], kind: &quot;repo&quot;, branch: undefined, path: &quot;&quot;});"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="if ((theParts.length &gt;= 4) &amp;&amp; ((theParts [2] === &quot;tree&quot;) || (theParts [2] === &quot;blob&quot;) || (theParts [2] === &quot;raw&quot;))) {">
+						<outline text="return ({owner: theParts [0], repo: theParts [1], kind: theParts [2], branch: theParts [3], path: getPath (4)});"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="return (undefined);"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function getGitHubJson (theUrl, callback) { //what GitHub&apos;s API says at that address; callback (err, jstruct)">
+				<outline text="httpGet (theUrl, 0, function (err, theResponse) {">
+					<outline text="if (err) {">
+						<outline text="callback (err);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="else if (theResponse.status !== 200) {">
+						<outline text="const message = &quot;Can&apos;t get &quot; + theUrl + &quot; because GitHub answered &quot; + theResponse.status + &quot;.&quot;;"/>
+						<outline text="callback ({message});"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="else {">
+						<outline text="var jstruct;"/>
+						<outline text="try {">
+							<outline text="jstruct = JSON.parse (theResponse.body.toString ());"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="catch (err) {">
+							<outline text="callback (err);"/>
+							<outline text="return;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="callback (undefined, jstruct);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="}, &quot;application/vnd.github+json&quot;);"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function getGitHubReadmeUrl (repoRec, callback) { //the address of the readme in the folder the address names; callback (urlReadme), undefined when there isn&apos;t one or GitHub didn&apos;t say">
+				<outline text="var urlFolder = urlGitHubApi + repoRec.owner + &quot;/&quot; + repoRec.repo + &quot;/contents/&quot; + repoRec.path;"/>
+				<outline text="if (repoRec.branch !== undefined) {">
+					<outline text="urlFolder += &quot;?ref=&quot; + repoRec.branch;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="getGitHubJson (urlFolder, function (err, theFiles) {">
+					<outline text="var urlReadme;"/>
+					<outline text="if (err) {">
+						<outline text="console.log (err.message);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="else if (Array.isArray (theFiles)) {">
+						<outline text="theFiles.forEach (function (theFile) {">
+							<outline text="if ((urlReadme === undefined) &amp;&amp; (theFile.type === &quot;file&quot;) &amp;&amp; (typeof theFile.name === &quot;string&quot;) &amp;&amp; (typeof theFile.download_url === &quot;string&quot;)) {">
+								<outline text="const lowerName = theFile.name.toLowerCase ();"/>
+								<outline text="if ((lowerName === &quot;readme.md&quot;) || (lowerName === &quot;readme.markdown&quot;)) { //any case, GitHub&apos;s convention">
+									<outline text="urlReadme = theFile.download_url;"/>
+									<outline text="}"/>
+									</outline>
+								<outline text="}"/>
+								</outline>
+							<outline text="});"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="callback (urlReadme);"/>
+					<outline text="});"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function getGitHubToc (repoRec, callback) { //the table of contents for a page in a GitHub repo: the repo&apos;s own .well-known/toc.opml when it has one, otherwise its Markdown files in GitHub&apos;s order; callback (opmltext), undefined when GitHub didn&apos;t say">
+				<outline text="const theKey = &quot;github:&quot; + (repoRec.owner + &quot;/&quot; + repoRec.repo).toLowerCase () + &quot;/&quot; + repoRec.branch; //GitHub reads the owner and repo in any case"/>
+				<outline text="const theCached = getCached (tocCache, theKey);"/>
+				<outline text="if (theCached.flCached) {">
+					<outline text="callback (theCached.value);"/>
+					<outline text="return;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="const urlRepoFiles = urlGitHubRawFiles + repoRec.owner + &quot;/&quot; + repoRec.repo + &quot;/&quot; + repoRec.branch; //no slash at the end, the way an origin is written"/>
+				<outline text="getGitHubJson (urlGitHubApi + repoRec.owner + &quot;/&quot; + repoRec.repo + &quot;/git/trees/&quot; + repoRec.branch + &quot;?recursive=1&quot;, function (err, theList) {">
+					<outline text="if (err || !Array.isArray (theList.tree)) {">
+						<outline text="console.log (&quot;Can&apos;t make a table of contents for &quot; + repoRec.owner + &quot;/&quot; + repoRec.repo + &quot; because &quot; + ((err) ? err.message : &quot;GitHub&apos;s answer has no list of files in it.&quot;));"/>
+						<outline text="callback (undefined); //not remembered, see the note above"/>
+						<outline text="return;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="var flOwnToc = false;"/>
+					<outline text="const theSubs = [];"/>
+					<outline text="theList.tree.forEach (function (theFile) {">
+						<outline text="if ((theFile.type === &quot;blob&quot;) &amp;&amp; (typeof theFile.path === &quot;string&quot;)) {">
+							<outline text="const lowerPath = theFile.path.toLowerCase ();"/>
+							<outline text="if (theFile.path === &quot;.well-known/toc.opml&quot;) {">
+								<outline text="flOwnToc = true;"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="if (lowerPath.endsWith (&quot;.md&quot;) || lowerPath.endsWith (&quot;.markdown&quot;)) {">
+								<outline text="var thePath = &quot;&quot;;"/>
+								<outline text="theFile.path.split (&quot;/&quot;).forEach (function (thePart) {">
+									<outline text="thePath += &quot;/&quot; + encodeURIComponent (thePart);"/>
+									<outline text="});"/>
+									</outline>
+								<outline text="theSubs.push ({text: theFile.path, type: &quot;link&quot;, url: urlRepoFiles + thePath});"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="}"/>
+							</outline>
+						<outline text="});"/>
+						</outline>
+					<outline text="function useGitHubsList () {">
+						<outline text="const opmltext = opml.stringify ({opml: {head: {title: repoRec.owner + &quot;/&quot; + repoRec.repo}, body: {subs: theSubs}}});"/>
+						<outline text="setCached (tocCache, theKey, opmltext);"/>
+						<outline text="callback (opmltext);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="if (flOwnToc) {">
+						<outline text="httpGet (urlRepoFiles + &quot;/.well-known/toc.opml&quot;, 0, function (err, theResponse) {">
+							<outline text="if ((!err) &amp;&amp; (theResponse.status === 200)) {">
+								<outline text="expandTocIncludes (theResponse.body.toString (), urlRepoFiles, function (expandedText) {">
+									<outline text="setCached (tocCache, theKey, expandedText);"/>
+									<outline text="callback (expandedText);"/>
+									<outline text="});"/>
+									</outline>
+								<outline text="}"/>
+								</outline>
+							<outline text="else {">
+								<outline text="useGitHubsList ();"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="}, &quot;text/x-opml&quot;);"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="else {">
+						<outline text="useGitHubsList ();"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="});"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text=""/>
 			<outline text="/*  11/27/26 by CC -- LOCAL FILES. Open local file... in the app&apos;s File">
 				<outline text="menu (Dave: &quot;it&apos;s really hard to read md files in raw code. wouldn&apos;t"/>
 				<outline text="it be nice if i could read them in bonbon&quot;). A file: address is read"/>
@@ -1704,7 +2233,7 @@
 				<outline text="}"/>
 				</outline>
 			<outline text=""/>
-			<outline text="function getPage (theUrl, callback, flAsItCame=false) { //11/21/26: flAsItCame, for View Source: an HTML page is answered as the HTML, its Markdown copy isn&apos;t looked for. Answers {flOk, url, frontMatter, html, source}, or {flOk, kind, url, title, source or imageData}, or for kind &quot;file&quot; {flOk, kind, url, title, contentType, size}, or {flOk: false, url, status, message}. 11/10/26: every flOk answer has urlContentLocation when the server named the file it sent, so the shell can find a folder&apos;s address in the site&apos;s table of contents by its readme&apos;s">
+			<outline text="function getPage (theUrl, callback, flAsItCame=false, flTyped=false) { //12/10/26: flTyped, the reader typed or pasted the address, so a GitHub repo&apos;s address opens its readme, see BROWSING A GITHUB REPO. 11/21/26: flAsItCame, for View Source: an HTML page is answered as the HTML, its Markdown copy isn&apos;t looked for. Answers {flOk, url, frontMatter, html, source}, or {flOk, kind, url, title, source or imageData}, or for kind &quot;file&quot; {flOk, kind, url, title, contentType, size}, or {flOk: false, url, status, message}. 11/10/26: every flOk answer has urlContentLocation when the server named the file it sent, so the shell can find a folder&apos;s address in the site&apos;s table of contents by its readme&apos;s">
 				<outline text=""/>
 				<outline text="/*  11/17/26 by CC -- NOT ACCEPTABLE. We ask every server for Markdown.">
 					<outline text="Most that have only HTML send it anyway, and a clicked link to it"/>
@@ -1818,15 +2347,10 @@
 					<outline text="return;"/>
 					<outline text="}"/>
 					</outline>
-				<outline text="const urlRaw = (flAsItCame) ? undefined : getGitHubRawUrl (theUrl); //11/27/26 by CC -- GITHUB&apos;S MARKDOWN PAGES"/>
-				<outline text="if (urlRaw === undefined) {">
-					<outline text="askForPage (theUrl, acceptForPage);"/>
-					<outline text="}"/>
-					</outline>
-				<outline text="else {">
-					<outline text="httpGet (urlRaw, 0, function (err, rawResponse) {">
-						<outline text="if ((!err) &amp;&amp; (rawResponse.status === 200) &amp;&amp; isMarkdownPage (rawResponse.url, rawResponse.contentType)) {">
-							<outline text="gotResponse (undefined, rawResponse);"/>
+				<outline text="function askForMarkdownAt (urlMarkdown) { //the Markdown file that stands for the address; if it isn&apos;t there, the address as it was written">
+					<outline text="httpGet (urlMarkdown, 0, function (err, markdownResponse) {">
+						<outline text="if ((!err) &amp;&amp; (markdownResponse.status === 200) &amp;&amp; isMarkdownPage (markdownResponse.url, markdownResponse.contentType)) {">
+							<outline text="gotResponse (undefined, markdownResponse);"/>
 							<outline text="}"/>
 							</outline>
 						<outline text="else {">
@@ -1835,6 +2359,31 @@
 							</outline>
 						<outline text="}, acceptForPage, false, isBodyWantedForPage);"/>
 						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="const repoRec = (flTyped &amp;&amp; options.flGitHubRepos &amp;&amp; !flAsItCame) ? getGitHubRepoRec (theUrl) : undefined; //12/10/26 by CC -- BROWSING A GITHUB REPO"/>
+				<outline text="if ((repoRec !== undefined) &amp;&amp; ((repoRec.kind === &quot;repo&quot;) || (repoRec.kind === &quot;tree&quot;))) { //a repo&apos;s address, or a folder&apos;s: its readme">
+					<outline text="getGitHubReadmeUrl (repoRec, function (urlReadme) {">
+						<outline text="if (urlReadme === undefined) {">
+							<outline text="askForPage (theUrl, acceptForPage);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="else {">
+							<outline text="askForMarkdownAt (urlReadme);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="});"/>
+						</outline>
+					<outline text="return;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="const urlRaw = (flAsItCame) ? undefined : getGitHubRawUrl (theUrl); //11/27/26 by CC -- GITHUB&apos;S MARKDOWN PAGES"/>
+				<outline text="if (urlRaw === undefined) {">
+					<outline text="askForPage (theUrl, acceptForPage);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="else {">
+					<outline text="askForMarkdownAt (urlRaw);"/>
 					<outline text="}"/>
 					</outline>
 				</outline>
@@ -2101,6 +2650,12 @@
 					<outline text="return;"/>
 					<outline text="}"/>
 					</outline>
+				<outline text="const repoRec = (options.flGitHubRepos) ? getGitHubRepoRec (theUrl) : undefined; //12/10/26 by CC -- BROWSING A GITHUB REPO: a page in a repo gets the repo&apos;s table of contents, not the domain&apos;s"/>
+				<outline text="if ((repoRec !== undefined) &amp;&amp; (repoRec.branch !== undefined)) {">
+					<outline text="getGitHubToc (repoRec, callback);"/>
+					<outline text="return;"/>
+					<outline text="}"/>
+					</outline>
 				<outline text="try {">
 					<outline text="theOrigin = new URL (theUrl).origin;"/>
 					<outline text="}"/>
@@ -2219,7 +2774,14 @@
 				<outline text="}"/>
 				</outline>
 			<outline text=""/>
+			<outline text="function renderMarkdown (theText) { //12/10/26 by CC -- a page&apos;s text made into what getPage answers for a Markdown page, without a request: {frontMatter, markdown, html}. For a post the reader&apos;s editor hands us, see THE POST, AT ONCE in the app&apos;s index.js">
+				<outline text="const thePage = frontMatter.splitFrontMatter (String (theText));"/>
+				<outline text="return ({frontMatter: thePage.frontMatter, markdown: thePage.markdown, html: markdownConverter.convertMarkdownToHtml (thePage.markdown)});"/>
+				<outline text="}"/>
+				</outline>
+			<outline text=""/>
 			<outline text="exports.init = init;"/>
+			<outline text="exports.renderMarkdown = renderMarkdown; //12/10/26 by CC"/>
 			<outline text="exports.emptyCaches = emptyCaches; //11/27/26 by CC"/>
 			<outline text="exports.httpGet = httpGet;"/>
 			<outline text="exports.isMarkdownPage = isMarkdownPage;"/>
@@ -2231,6 +2793,7 @@
 			<outline text="exports.isMarkdownUrl = isMarkdownUrl;"/>
 			<outline text="exports.getUrlStatus = getUrlStatus;"/>
 			<outline text="exports.getGitHubRawUrl = getGitHubRawUrl; //11/27/26 by CC"/>
+			<outline text="exports.getGitHubRepoRec = getGitHubRepoRec; //12/10/26 by CC"/>
 			</outline>
 		<outline text="pageHandlers.js">
 			<outline text="/*  pageHandlers.js -- 11/19/26 by CC"/>
@@ -2843,6 +3406,26 @@
 					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.toggleDevTools&quot;));"/>
 					<outline text="},"/>
 					</outline>
+				<outline text="openEditor: function (urlEditor, urlPage, flNewPost) { //12/8/26 by CC -- the editor, in the reader&apos;s browser, with the address that brings them back to urlPage; see THE EDITOR in main.js">
+					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.openEditor&quot;, urlEditor, urlPage, flNewPost));"/>
+					<outline text="},"/>
+					</outline>
+				<outline text="getEditorState: function () { //12/8/26 by CC -- {accounts, blogs}: the reader&apos;s screenname and blog for each editor&apos;s domain">
+					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.getEditorState&quot;));"/>
+					<outline text="},"/>
+					</outline>
+				<outline text="renderMarkdown: function (theText) { //12/10/26 by CC -- {frontMatter, markdown, html} for a page&apos;s text, the way getPage answers for a Markdown page, with no request; for the post the editor hands back">
+					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.renderMarkdown&quot;, theText));"/>
+					<outline text="},"/>
+					</outline>
+				<outline text="setEditPostEnabled: function (flEnabled) { //12/10/26 by CC -- Edit post in the File menu, dimmed unless the page in front is the reader&apos;s to edit">
+					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.setEditPostEnabled&quot;, flEnabled));"/>
+					<outline text="},"/>
+					</outline>
+				<outline text="setEditorBlog: function (editorDomain, urlBlog) { //12/8/26 by CC -- the home page of the reader&apos;s blog, for New Post to come back to">
+					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.setEditorBlog&quot;, editorDomain, urlBlog));"/>
+					<outline text="},"/>
+					</outline>
 				<outline text="openDataFolder: function () { //10/16/26 by CC -- the folder with config.json, tabs, bookmarks and history, in the Finder">
 					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.openDataFolder&quot;));"/>
 					<outline text="},"/>
@@ -2914,8 +3497,8 @@
 					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.getFavicon&quot;, theUrl));"/>
 					<outline text="},"/>
 					</outline>
-				<outline text="getPage: function (theUrl, flAsItCame) { //answers {flOk, url, frontMatter, html, source} or {flOk: false, url, status, message}. 11/21/26: flAsItCame, for View Source: an HTML page comes back as the HTML, its Markdown copy isn&apos;t looked for">
-					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.getPage&quot;, theUrl, flAsItCame));"/>
+				<outline text="getPage: function (theUrl, flAsItCame, flTyped) { //12/10/26: flTyped, the reader typed or pasted the address, see BROWSING A GITHUB REPO in pageRequests.js. Answers {flOk, url, frontMatter, html, source} or {flOk: false, url, status, message}. 11/21/26: flAsItCame, for View Source: an HTML page comes back as the HTML, its Markdown copy isn&apos;t looked for">
+					<outline text="return (ipcRenderer.invoke (&quot;mdBrowser.getPage&quot;, theUrl, flAsItCame, flTyped));"/>
 					<outline text="},"/>
 					</outline>
 				<outline text="openInBrowser: function (theUrl) { //11/12/26 by CC -- the address opens in the reader&apos;s default browser; for a link to an HTML page">
@@ -3054,6 +3637,9 @@
 							<outline text="&lt;div class=&quot;divStylesheetsPanel&quot;&gt;&lt;/div&gt;"/>
 							<outline text="&lt;i class=&quot;fas fa-ellipsis-v buttonMore&quot; title=&quot;More&quot;&gt;&lt;/i&gt; &lt;!-- 10/16/26 by CC -- the three-dots menu, Chrome&apos;s spot: commands the reader wants close at hand --&gt;"/>
 							<outline text="&lt;div class=&quot;divMoreMenu&quot;&gt; &lt;!-- 10/19/26: Dave&apos;s outline for it, the commands from the menu bar that have no button in the chrome --&gt;">
+								<outline text="&lt;div class=&quot;divMoreMenuItem&quot; data-command=&quot;newPost&quot;&gt;New post&lt;/div&gt; &lt;!-- 12/8/26 by CC -- opens the reader&apos;s editor, urlForNewPost in config.json; first, with a line under it (Dave) --&gt;"/>
+								<outline text="&lt;div class=&quot;divMoreMenuItem&quot; data-command=&quot;editPost&quot;&gt;Edit post&lt;/div&gt; &lt;!-- 12/10/26 by CC -- what the Edit this Page button does; dimmed when the page isn&apos;t the reader&apos;s to edit (Dave) --&gt;"/>
+								<outline text="&lt;div class=&quot;divMoreMenuSeparator&quot;&gt;&lt;/div&gt;"/>
 								<outline text="&lt;div class=&quot;divMoreMenuItem&quot; data-command=&quot;find&quot;&gt;Find on page&lt;/div&gt;"/>
 								<outline text="&lt;div class=&quot;divMoreMenuSeparator&quot;&gt;&lt;/div&gt;"/>
 								<outline text="&lt;div class=&quot;divMoreMenuItem&quot; data-command=&quot;addBookmark&quot;&gt;Add Bookmark...&lt;/div&gt;"/>
@@ -3905,6 +4491,22 @@
 				<outline text="}"/>
 				</outline>
 			<outline text=""/>
+			<outline text=".buttonEditThisPage { /* 12/8/26 by CC -- EDIT THIS PAGE, Manila&apos;s button, after the text of a page the reader can edit (Dave: &quot;the biggest coolest ad for a feature no one else does&quot;). The look is Manila&apos;s, from his screenshot: gray, raised, sized to its words with room around them. It&apos;s the default; a stylesheet can restyle it by this name, which is Dave&apos;s. It was a pencil in the toolbar for an hour, the same day */">
+				<outline text="display: inline-block;"/>
+				<outline text="margin: 1.5em 0 0 0;"/>
+				<outline text="padding: 1px 6px; /* the sides were 40px for an hour; Dave: &quot;too much horizontal padding&quot;, the old system button was snug. The number is from the trigger session&apos;s estimate of that button */"/>
+				<outline text="font-family: Verdana, Arial, Helvetica, sans-serif;"/>
+				<outline text="font-size: 13px;"/>
+				<outline text="line-height: 1.5;"/>
+				<outline text="color: black;"/>
+				<outline text="background-color: #cccccc;"/>
+				<outline text="border: 1px solid;"/>
+				<outline text="border-color: #eeeeee #777777 #777777 #eeeeee;"/>
+				<outline text="border-radius: 0;"/>
+				<outline text="cursor: pointer;"/>
+				<outline text="}"/>
+				</outline>
+			<outline text=""/>
 			<outline text="/* 10/29/26 by CC -- the search button, left of the stylesheets button, and the bar it opens, the Find bar&apos;s look */"/>
 			<outline text=".buttonSearch.disabled, .buttonSource.disabled {">
 				<outline text="color: #ccc;"/>
@@ -3996,6 +4598,12 @@
 				</outline>
 			<outline text=".divMoreMenuItem:hover {">
 				<outline text="background-color: #f0f0f0;"/>
+				<outline text="}"/>
+				</outline>
+			<outline text=".divMoreMenuItem.disabled, .divMoreMenuItem.disabled:hover { /* 12/10/26 by CC -- a command that can&apos;t be used now: Edit post on a page that isn&apos;t the reader&apos;s to edit */">
+				<outline text="color: #aaa;"/>
+				<outline text="background-color: transparent;"/>
+				<outline text="cursor: default;"/>
 				<outline text="}"/>
 				</outline>
 			<outline text=".divMoreMenuSeparator { /* 10/19/26 by CC -- the lines between the groups in Dave&apos;s outline */">
@@ -4237,6 +4845,7 @@
 			<outline text="var flSidebar = true; //10/17/26 by CC -- the reader&apos;s choice, open or closed, remembered; assigned at startup"/>
 			<outline text="var urlHistory = []; //10/18/26 by CC -- every page visited, newest first, {url, title, when}, up to maxUrlHistory, for the typeahead; assigned at startup from the app, kept by addToUrlHistory"/>
 			<outline text="var divLinkStatus; //10/29/26 by CC -- the box in the lower left corner that shows a link&apos;s address while the mouse is over it; assigned at startup"/>
+			<outline text="var editorState = {accounts: {}, blogs: {}}; //12/8/26 by CC -- what the app knows about the reader&apos;s editors: their screenname and their blog, by the editor&apos;s domain; assigned at startup and when the reader comes back from an editor"/>
 			<outline text="var buttonSource; //11/3/26 by CC -- the M-down button in the address bar: the page&apos;s Markdown as text, or the page; assigned at startup"/>
 			<outline text="var buttonStylesheets, divStylesheetsPanel, linkStylesheet; //10/27/26 by CC -- the button in the address bar, the panel it opens, and the link in the head that carries the chosen stylesheet; assigned at startup"/>
 			<outline text="var theStylesheets = [], nameStylesheet; //10/27/26 by CC -- the stylesheets in the data folder, [{name, title, url}], and the name of the one the reader chose; assigned at startup and by the panel"/>
@@ -4332,6 +4941,553 @@
 				<outline text="buttonSource.classList.toggle (&quot;disabled&quot;, theTab.source === undefined); //11/3/26 by CC -- dim when there&apos;s no Markdown to show"/>
 				<outline text="buttonSource.classList.toggle (&quot;current&quot;, theTab.flShowSource);"/>
 				<outline text="buttonSource.title = (theTab.flShowSource) ? &quot;Show the page&quot; : &quot;Show the Markdown source&quot;;"/>
+				<outline text="const editRec = getEditRec (theTab); //12/8/26 by CC"/>
+				<outline text="showEditThisPage (editRec);"/>
+				<outline text="enableEditorCommands (editRec); //12/10/26 by CC"/>
+				<outline text="if ((editRec !== undefined) &amp;&amp; (editorState.blogs [editRec.editorDomain] !== editRec.urlBlog)) { //a page of the reader&apos;s: its site is their blog, where New Post comes back to">
+					<outline text="editorState.blogs [editRec.editorDomain] = editRec.urlBlog;"/>
+					<outline text="window.mdBrowser.setEditorBlog (editRec.editorDomain, editRec.urlBlog);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text=""/>
+			<outline text="/*  12/8/26 by CC -- THE EDITOR. New Post and the Edit button; the story is">
+				<outline text="in main.js, under THE EDITOR. The page says where it&apos;s edited and whose"/>
+				<outline text="it is, in two front matter lines, urlForEditing and screenname; the app"/>
+				<outline text="knows who the reader is on that editor&apos;s server from the last time they"/>
+				<outline text="came back from it. When the two names are the same the Edit this Page"/>
+				<outline text="button is there, after the text.  */"/>
+				</outline>
+			<outline text=""/>
+			<outline text="function getUrlDomain (theUrl) { //chat.bonbon.md for https://chat.bonbon.md/?id=12; undefined if it isn&apos;t an address">
+				<outline text="try {">
+					<outline text="return (new URL (theUrl).host.toLowerCase ());"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="catch (err) {">
+					<outline text="return (undefined);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function isWebUrl (theUrl) {">
+				<outline text="return ((typeof theUrl === &quot;string&quot;) &amp;&amp; ((theUrl.indexOf (&quot;http://&quot;) === 0) || (theUrl.indexOf (&quot;https://&quot;) === 0)));"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function getEditRec (theTab) { //{urlForEditing, editorDomain, urlBlog} when the tab&apos;s page is the reader&apos;s to edit, undefined when it isn&apos;t">
+				<outline text="const theFrontMatter = theTab.frontMatter;"/>
+				<outline text="if ((theFrontMatter === undefined) || theTab.flShowSource || !isWebUrl (theTab.url)) {">
+					<outline text="return (undefined);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="if (!isWebUrl (theFrontMatter.urlForEditing) || (theFrontMatter.screenname === undefined)) {">
+					<outline text="return (undefined);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="const editorDomain = getUrlDomain (theFrontMatter.urlForEditing);"/>
+				<outline text="if ((editorDomain === undefined) || (editorState.accounts [editorDomain] === undefined)) {">
+					<outline text="return (undefined);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="if (String (editorState.accounts [editorDomain]) !== String (theFrontMatter.screenname)) {">
+					<outline text="return (undefined);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="return ({">
+					<outline text="urlForEditing: theFrontMatter.urlForEditing,"/>
+					<outline text="editorDomain,"/>
+					<outline text="urlBlog: new URL (theTab.url).origin + &quot;/&quot;"/>
+					<outline text="});"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function showEditThisPage (editRec) { //the Edit this Page button, after the page&apos;s text, when the page is the reader&apos;s to edit; taken away when it isn&apos;t. Manila&apos;s button and Manila&apos;s words">
+				<outline text="if (divPage === undefined) {">
+					<outline text="return;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="const buttonOld = divPage.querySelector (&quot;.buttonEditThisPage&quot;);"/>
+				<outline text="if (buttonOld !== null) {">
+					<outline text="buttonOld.remove ();"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="if (editRec !== undefined) {">
+					<outline text="const buttonEditThisPage = document.createElement (&quot;button&quot;);"/>
+					<outline text="buttonEditThisPage.className = &quot;buttonEditThisPage&quot;;"/>
+					<outline text="buttonEditThisPage.textContent = &quot;Edit this Page&quot;;"/>
+					<outline text="buttonEditThisPage.addEventListener (&quot;click&quot;, editCommand);"/>
+					<outline text="divPage.appendChild (buttonEditThisPage);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function enableEditorCommands (editRec) { //12/10/26 by CC -- New post and Edit post, in the three-dot menu and the File menu (Dave: &quot;add Edit post below New post. Dimmed if the user can&apos;t edit the post being viewed. And duplicate these two commands with the same behavior in the file menu&quot;). In the demo there&apos;s no editor to go to, so both are dimmed there (Dave)">
+				<outline text="const flNewPost = window.mdBrowser.openEditor !== undefined;"/>
+				<outline text="const flEditPost = flNewPost &amp;&amp; (editRec !== undefined);"/>
+				<outline text="if (divMoreMenu !== undefined) {">
+					<outline text="const divNewPost = divMoreMenu.querySelector (&quot;[data-command=newPost]&quot;), divEditPost = divMoreMenu.querySelector (&quot;[data-command=editPost]&quot;);"/>
+					<outline text="if (divNewPost !== null) {">
+						<outline text="divNewPost.classList.toggle (&quot;disabled&quot;, !flNewPost);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="if (divEditPost !== null) {">
+						<outline text="divEditPost.classList.toggle (&quot;disabled&quot;, !flEditPost);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="if (window.mdBrowser.setEditPostEnabled !== undefined) { //the File menu is the app&apos;s">
+					<outline text="window.mdBrowser.setEditPostEnabled (flEditPost);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function editCommand () { //the Edit this Page button: this post, in its editor">
+				<outline text="const theTab = currentTab ();"/>
+				<outline text="const editRec = getEditRec (theTab);"/>
+				<outline text="if (editRec !== undefined) {">
+					<outline text="window.mdBrowser.openEditor (editRec.urlForEditing, theTab.url);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function newPostCommand () { //New Post in the three-dot menu: the reader&apos;s editor, coming back to their blog&apos;s home page; before we know where their blog is, to the page they&apos;re on">
+				<outline text="if (!isWebUrl (config.urlForNewPost)) {">
+					<outline text="alertDialog (&quot;Can&apos;t start a new post because there&apos;s no address for your editor, urlForNewPost, in config.json in the data folder.&quot;);"/>
+					<outline text="return;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="const editorDomain = getUrlDomain (config.urlForNewPost);"/>
+				<outline text="var urlPage = editorState.blogs [editorDomain];"/>
+				<outline text="if (!isWebUrl (urlPage)) {">
+					<outline text="urlPage = currentTab ().url;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="if (!isWebUrl (urlPage)) {">
+					<outline text="urlPage = config.urlHomePage;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="rememberPostLinks (urlPage); //12/10/26 by CC -- see THE NEW POST&apos;S OWN PAGE"/>
+				<outline text="window.mdBrowser.openEditor (config.urlForNewPost, urlPage, true);"/>
+				<outline text="}"/>
+				</outline>
+			<outline text=""/>
+			<outline text="/*  12/10/26 by CC -- THE NEW POST&apos;S OWN PAGE. After New post and Publish">
+				<outline text="the reader came back to their blog&apos;s home page, where the new post"/>
+				<outline text="is, but the Edit this Page button is only on a post&apos;s own page, one"/>
+				<outline text="click further. Dave: &quot;why don&apos;t we change that&quot;. Now the reader ends"/>
+				<outline text="up on the new post&apos;s own page."/>
+				<outline text=""/>
+				<outline text="BonBon isn&apos;t told the new post&apos;s address, so it finds it. When New"/>
+				<outline text="post is chosen we note the links to posts that are on the blog&apos;s"/>
+				<outline text="home page, the ones whose text is #. When the reader comes back the"/>
+				<outline text="home page is shown, as before, and asked for every couple of"/>
+				<outline text="seconds; the first # link on it that wasn&apos;t there before is the new"/>
+				<outline text="post, and when its page is there the tab goes to it. It takes the"/>
+				<outline text="blog a few seconds to have the post. If no new link shows up in two"/>
+				<outline text="minutes, or we didn&apos;t get to note the links, the reader stays on"/>
+				<outline text="the home page, as it was before this.  */"/>
+				</outline>
+			<outline text=""/>
+			<outline text="var newPostLinks = {}; //the blog&apos;s home page address -&gt; {links, title}: the addresses of the posts linked from it when New post was chosen, and the blog&apos;s title"/>
+			<outline text=""/>
+			<outline text="function getPostLinks (theResult) { //the addresses the # links on a page point to, in the page&apos;s order">
+				<outline text="const theLinks = [];"/>
+				<outline text="if (theResult.flOk &amp;&amp; (typeof theResult.html === &quot;string&quot;)) {">
+					<outline text="const theDocument = new DOMParser ().parseFromString (theResult.html, &quot;text/html&quot;);"/>
+					<outline text="theDocument.querySelectorAll (&quot;a[href]&quot;).forEach (function (theLink) {">
+						<outline text="if (theLink.textContent.trim () === &quot;#&quot;) {">
+							<outline text="try {">
+								<outline text="theLinks.push (new URL (theLink.getAttribute (&quot;href&quot;), theResult.url).href);"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="catch (err) {">
+								<outline text="}"/>
+								</outline>
+							<outline text="}"/>
+							</outline>
+						<outline text="});"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="return (theLinks);"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function rememberPostLinks (urlBlog) {">
+				<outline text="delete newPostLinks [urlBlog];"/>
+				<outline text="window.mdBrowser.getPage (urlBlog).then (function (theResult) {">
+					<outline text="if (theResult.flOk) {">
+						<outline text="newPostLinks [urlBlog] = {">
+							<outline text="links: getPostLinks (theResult),"/>
+							<outline text="title: (theResult.frontMatter === undefined) ? undefined : theResult.frontMatter.title"/>
+							<outline text="};"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="});"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text=""/>
+			<outline text="/*  12/10/26 by CC -- THE POST, AT ONCE. Dave: after Publish the reader">
+				<outline text="waited a few seconds for the builder to make the post&apos;s page. He"/>
+				<outline text="wanted what WordPress does, you click Publish and you&apos;re looking at"/>
+				<outline text="your post (&quot;i want that so badly&quot;). His design: the editor has the"/>
+				<outline text="post in memory when it sends the reader back, so it puts it on the"/>
+				<outline text="return message, in a parameter named feedItem (his name, FeedLand&apos;s),"/>
+				<outline text="its own object for the post, the whole package, derived from the RSS"/>
+				<outline text="2.0 item. We draw the post from that the moment the reader arrives,"/>
+				<outline text="laid out the way the builder lays out a post&apos;s page, and swap in the"/>
+				<outline text="real page when the blog has it. After Update too."/>
+				<outline text=""/>
+				<outline text="If the real page hasn&apos;t come in two minutes there&apos;s an error box,"/>
+				<outline text="and OK tries again (Dave; &quot;i don&apos;t think it&apos;s ever going to happen&quot;)."/>
+				<outline text="With no feedItem on the message, an older editor, everything is as"/>
+				<outline text="it was before this.  */"/>
+				</outline>
+			<outline text=""/>
+			<outline text="const secsBetweenEditorChecks = 2, maxSecsEditorChecks = 120; //12/8/26 by CC -- after the reader comes back from the editor: how often the page is asked for until its text changes, and when we stop asking"/>
+			<outline text="const maxPostLinksToTry = 3; //when we look for the new post by its guid, how many of the newest posts on the blog&apos;s home page we ask about"/>
+			<outline text=""/>
+			<outline text="function getFeedItemMarkdown (feedItem) { //the post&apos;s Markdown, under the names an RSS item or the editor might give it; undefined when there&apos;s none">
+				<outline text="var theMarkdown;"/>
+				<outline text="[&quot;source:markdown&quot;, &quot;markdowntext&quot;, &quot;markdown&quot;].forEach (function (name) {">
+					<outline text="if ((theMarkdown === undefined) &amp;&amp; (typeof feedItem [name] === &quot;string&quot;) &amp;&amp; (feedItem [name].length &gt; 0)) {">
+						<outline text="theMarkdown = feedItem [name];"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="});"/>
+					</outline>
+				<outline text="return (theMarkdown);"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function showFeedItem (theTab, urlPage, feedItem, theAuthor, baseFrontMatter, callback) { //draw the post in the tab from what the editor sent; callback (flShown, theBody), theBody the post&apos;s text without its front matter. baseFrontMatter: for an edit, the front matter of the page as it was, so what the editor didn&apos;t send (the arrows, the date) stays as it is">
+				<outline text="const theMarkdown = (feedItem === undefined) ? undefined : getFeedItemMarkdown (feedItem);"/>
+				<outline text="if ((theMarkdown === undefined) || (window.mdBrowser.renderMarkdown === undefined)) {">
+					<outline text="callback (false);"/>
+					<outline text="return;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="window.mdBrowser.renderMarkdown (theMarkdown).then (function (thePost) { //the post&apos;s own front matter comes off first">
+					<outline text="const theFrontMatter = {};"/>
+					<outline text="var x;"/>
+					<outline text="if (baseFrontMatter !== undefined) {">
+						<outline text="for (x in baseFrontMatter) {">
+							<outline text="theFrontMatter [x] = baseFrontMatter [x];"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="for (x in thePost.frontMatter) {">
+						<outline text="theFrontMatter [x] = thePost.frontMatter [x];"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="if (typeof feedItem.title === &quot;string&quot;) { //the editor says what the title is now; an empty one means the post has none">
+						<outline text="if (feedItem.title.length &gt; 0) {">
+							<outline text="theFrontMatter.title = feedItem.title;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="else {">
+							<outline text="delete theFrontMatter.title;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="if (theAuthor !== undefined) {">
+						<outline text="theFrontMatter.author = theAuthor;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="if (typeof feedItem.pubDate === &quot;string&quot;) {">
+						<outline text="theFrontMatter.pubDate = feedItem.pubDate;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="else if (theFrontMatter.pubDate === undefined) {">
+						<outline text="theFrontMatter.pubDate = new Date ().toUTCString ();"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="if (isWebUrl (feedItem.guid)) { //what the builder does with the guid, so the Edit this Page button is here too">
+						<outline text="const editorDomain = getUrlDomain (feedItem.guid);"/>
+						<outline text="theFrontMatter.guid = feedItem.guid;"/>
+						<outline text="if (editorState.accounts [editorDomain] !== undefined) {">
+							<outline text="theFrontMatter.urlForEditing = feedItem.guid;"/>
+							<outline text="theFrontMatter.screenname = editorState.accounts [editorDomain];"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="var theText = &quot;&quot;; //the page, as the builder writes it: the title, the line that says who and when, the post"/>
+					<outline text="if (theFrontMatter.title !== undefined) {">
+						<outline text="theText += &quot;# {{page.title}}\n\n&quot;;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="theText += ((theFrontMatter.author === undefined) ? &quot;{{page.pubDate}}&quot; : &quot;By {{page.author}} on {{page.pubDate}}&quot;) + &quot;.\n\n&quot;;"/>
+					<outline text="theText += thePost.markdown;"/>
+					<outline text="window.mdBrowser.renderMarkdown (theText).then (function (thePage) {">
+						<outline text="if (tabs.indexOf (theTab) === -1) {">
+							<outline text="callback (false);"/>
+							<outline text="return;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="stopWatching (theTab);"/>
+						<outline text="releasePdf (theTab);"/>
+						<outline text="theTab.url = urlPage;"/>
+						<outline text="theTab.kind = undefined;"/>
+						<outline text="theTab.flShowSource = false;"/>
+						<outline text="theTab.flListing = false;"/>
+						<outline text="theTab.urlContentLocation = undefined;"/>
+						<outline text="theTab.tocNeighbors = undefined;"/>
+						<outline text="theTab.html = expandMacros (thePage.html, theFrontMatter, urlPage);"/>
+						<outline text="theTab.source = theMarkdown;"/>
+						<outline text="theTab.frontMatter = theFrontMatter;"/>
+						<outline text="theTab.title = (theFrontMatter.title === undefined) ? urlPage : theFrontMatter.title;"/>
+						<outline text="theTab.scrollY = 0;"/>
+						<outline text="if (theTab === currentTab ()) {">
+							<outline text="inputAddress.value = urlPage;"/>
+							<outline text="showCurrentTab ();"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="else {">
+							<outline text="buildTabBar ();"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="callback (true, thePost.markdown.trim ());"/>
+						<outline text="});"/>
+						</outline>
+					<outline text="});"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function pageNeverCame (theTab, tryAgain) { //the post is on the screen from what the editor sent, and the blog still doesn&apos;t have its page">
+				<outline text="if ((tabs.indexOf (theTab) !== -1) &amp;&amp; (theTab === currentTab ()) &amp;&amp; ($(&quot;.divAlertDialog:visible&quot;).length === 0)) {">
+					<outline text="alertDialog (&quot;Can&apos;t show the post&apos;s page because your blog doesn&apos;t have it yet.&quot;, tryAgain);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="}"/>
+				</outline>
+			<outline text="function watchForNewPost (theTab, urlBlog, feedItem, flShown) { //the reader is back from New post: when the blog&apos;s home page links to the new post, and that post&apos;s page is there, the tab goes to it. Answers false when we have no way to know the new post, and the caller does what it did before">
+				<outline text="const theBefore = newPostLinks [urlBlog];"/>
+				<outline text="const theGuid = (feedItem === undefined) ? undefined : feedItem.guid;"/>
+				<outline text="if ((theBefore === undefined) &amp;&amp; (theGuid === undefined)) {">
+					<outline text="return (false);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="delete newPostLinks [urlBlog];"/>
+				<outline text="const urlsOfBlog = [urlBlog]; //the addresses the home page goes by; the server may answer the folder&apos;s address with its index page&apos;s"/>
+				<outline text="var whenStart = new Date ();"/>
+				<outline text="function isTabStillThere () { //open, and still where we left it">
+					<outline text="return ((tabs.indexOf (theTab) !== -1) &amp;&amp; (urlsOfBlog.indexOf (theTab.url) !== -1));"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="function checkAgain () {">
+					<outline text="if (((new Date () - whenStart) / 1000) &lt; maxSecsEditorChecks) {">
+						<outline text="setTimeout (checkBlog, secsBetweenEditorChecks * 1000);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="else {">
+						<outline text="if (flShown) {">
+							<outline text="pageNeverCame (theTab, function () {">
+								<outline text="whenStart = new Date ();"/>
+								<outline text="checkBlog ();"/>
+								<outline text="});"/>
+								</outline>
+							<outline text="}"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="function tryCandidates (theCandidates, ix) { //the first of them that&apos;s the new post, and there: the tab goes to it">
+					<outline text="if (ix &gt;= theCandidates.length) {">
+						<outline text="checkAgain ();"/>
+						<outline text="return;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="const urlPost = theCandidates [ix];"/>
+					<outline text="window.mdBrowser.getPage (urlPost).then (function (theResult) {">
+						<outline text="if (!isTabStillThere ()) {">
+							<outline text="return;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="const flIsThePost = theResult.flOk &amp;&amp; ((theGuid === undefined) || ((theResult.frontMatter !== undefined) &amp;&amp; (theResult.frontMatter.guid === theGuid)));"/>
+						<outline text="if (flIsThePost) {">
+							<outline text="loadUrl (theTab, urlPost);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="else {">
+							<outline text="tryCandidates (theCandidates, ix + 1);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="});"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="function checkBlog () {">
+					<outline text="window.mdBrowser.getPage (urlBlog).then (function (theResult) {">
+						<outline text="const theCandidates = [];"/>
+						<outline text="if (theResult.flOk &amp;&amp; (urlsOfBlog.indexOf (theResult.url) === -1)) {">
+							<outline text="urlsOfBlog.push (theResult.url);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="if (!isTabStillThere ()) { //closed, or the reader went somewhere else">
+							<outline text="return;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="getPostLinks (theResult).forEach (function (urlPost) {">
+							<outline text="if (theBefore === undefined) { //we didn&apos;t note the links, the app was started since: the newest few, told apart by the guid">
+								<outline text="if (theCandidates.length &lt; maxPostLinksToTry) {">
+									<outline text="theCandidates.push (urlPost);"/>
+									<outline text="}"/>
+									</outline>
+								<outline text="}"/>
+								</outline>
+							<outline text="else {">
+								<outline text="if (theBefore.links.indexOf (urlPost) === -1) {">
+									<outline text="theCandidates.push (urlPost);"/>
+									<outline text="}"/>
+									</outline>
+								<outline text="}"/>
+								</outline>
+							<outline text="});"/>
+							</outline>
+						<outline text="tryCandidates (theCandidates, 0);"/>
+						<outline text="});"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="checkBlog ();"/>
+				<outline text="return (true);"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function watchForEditedPage (theTab, urlPage, sourceBefore, theBody, flShown) { //12/8/26 by CC -- the host takes a few seconds, or a minute, to have the new text. So the page is asked for until it comes back different from what the reader left, and then it&apos;s shown, with no reload from the reader (Dave: &quot;the demo would be a lot more effective if the new edited text was already there when i brought the window to the front&quot;). 12/10/26: theBody, the post&apos;s text as the editor sent it; when we don&apos;t know what the page said before, the page is the new one when that text is in it. flShown: the post is on the screen from what the editor sent, so if the page never comes there&apos;s an error box">
+				<outline text="var whenStart = new Date ();"/>
+				<outline text="function checkPage () {">
+					<outline text="if ((tabs.indexOf (theTab) === -1) || (theTab.url !== urlPage)) { //the tab was closed, or went somewhere else">
+						<outline text="return;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="window.mdBrowser.getPage (urlPage).then (function (theResult) {">
+						<outline text="if ((tabs.indexOf (theTab) === -1) || (theTab.url !== urlPage)) {">
+							<outline text="return;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="var flNewPage = false;"/>
+						<outline text="if (theResult.flOk &amp;&amp; (typeof theResult.source === &quot;string&quot;)) {">
+							<outline text="if (sourceBefore === undefined) {">
+								<outline text="flNewPage = (theBody === undefined) || (theBody.length === 0) || (theResult.source.indexOf (theBody) !== -1);"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="else {">
+								<outline text="flNewPage = theResult.source !== sourceBefore;"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="}"/>
+							</outline>
+						<outline text="if (flNewPage) {">
+							<outline text="loadUrl (theTab, urlPage, true, true);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="else {">
+							<outline text="if (((new Date () - whenStart) / 1000) &lt; maxSecsEditorChecks) {">
+								<outline text="setTimeout (checkPage, secsBetweenEditorChecks * 1000);"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="else {">
+								<outline text="if (flShown) {">
+									<outline text="pageNeverCame (theTab, function () {">
+										<outline text="whenStart = new Date ();"/>
+										<outline text="checkPage ();"/>
+										<outline text="});"/>
+										</outline>
+									<outline text="}"/>
+									</outline>
+								<outline text="}"/>
+								</outline>
+							<outline text="}"/>
+							</outline>
+						<outline text="});"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="checkPage ();"/>
+				<outline text="}"/>
+				</outline>
+			<outline text="function returnFromEditor (theReturn) { //the reader is back from the editor: the page they left, in the tab it&apos;s in if it&apos;s still open, and its new text as soon as the host has it. 12/10/26: with the post on the message, feedItem, it&apos;s drawn at once, see THE POST, AT ONCE">
+				<outline text="editorState = {accounts: theReturn.accounts, blogs: theReturn.blogs};"/>
+				<outline text="const urlPage = theReturn.urlPage, feedItem = theReturn.feedItem;"/>
+				<outline text="const flNewPost = theReturn.flNewPost === true;"/>
+				<outline text="var ixTab = -1;"/>
+				<outline text="tabs.forEach (function (theTab, ix) {">
+					<outline text="if ((ixTab === -1) &amp;&amp; (theTab.url === urlPage)) {">
+						<outline text="ixTab = ix;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="});"/>
+					</outline>
+				<outline text="const flHaveMarkdown = (feedItem !== undefined) &amp;&amp; (getFeedItemMarkdown (feedItem) !== undefined) &amp;&amp; (window.mdBrowser.renderMarkdown !== undefined);"/>
+				<outline text="if (flHaveMarkdown) {">
+					<outline text="var theTab, sourceBefore, theAuthor, baseFrontMatter;"/>
+					<outline text="if (ixTab === -1) { //no tab has the page: a new one, with nothing asked for, the post goes in it">
+						<outline text="theTab = insertTab (newTab (), false);"/>
+						<outline text="theTab.url = urlPage;"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="else {">
+						<outline text="if (ixTab !== ixCurrentTab) {">
+							<outline text="switchToTab (ixTab);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="theTab = tabs [ixTab];"/>
+						<outline text="if (!flNewPost) { //what the page says now, to know when it has changed, and whose name is on it">
+							<outline text="sourceBefore = theTab.source;"/>
+							<outline text="baseFrontMatter = theTab.frontMatter;"/>
+							<outline text="theAuthor = (theTab.frontMatter === undefined) ? undefined : theTab.frontMatter.author;"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="}"/>
+						</outline>
+					<outline text="if (flNewPost &amp;&amp; (newPostLinks [urlPage] !== undefined)) {">
+						<outline text="theAuthor = newPostLinks [urlPage].title; //the blog&apos;s title is the name the builder puts on its posts"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="showFeedItem (theTab, urlPage, feedItem, theAuthor, baseFrontMatter, function (flShown, theBody) {">
+						<outline text="updateNavButtons ();"/>
+						<outline text="if (flNewPost) {">
+							<outline text="if (!watchForNewPost (theTab, urlPage, feedItem, flShown)) {">
+								<outline text="watchForEditedPage (theTab, urlPage, theTab.source, undefined, false);"/>
+								<outline text="}"/>
+								</outline>
+							<outline text="}"/>
+							</outline>
+						<outline text="else {">
+							<outline text="watchForEditedPage (theTab, urlPage, sourceBefore, theBody, flShown);"/>
+							<outline text="}"/>
+							</outline>
+						<outline text="});"/>
+						</outline>
+					<outline text="return;"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="if (ixTab === -1) { //the tab is gone: the page in a new one, as it is now">
+					<outline text="openUrlInNewTab (urlPage, false);"/>
+					<outline text="if (flNewPost) { //12/10/26 by CC -- THE NEW POST&apos;S OWN PAGE">
+						<outline text="watchForNewPost (currentTab (), urlPage, feedItem, false);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
+				<outline text="else {">
+					<outline text="if (ixTab !== ixCurrentTab) {">
+						<outline text="switchToTab (ixTab);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="updateNavButtons (); //the first return is how we learn who the reader is: the Edit this Page button, if the page is theirs"/>
+					<outline text="if (!(flNewPost &amp;&amp; watchForNewPost (tabs [ixTab], urlPage, feedItem, false))) { //12/10/26 by CC -- after New post the tab goes on to the post&apos;s own page; one watcher or the other, never both, or they&apos;d each load a page into the tab">
+						<outline text="watchForEditedPage (tabs [ixTab], urlPage, tabs [ixTab].source);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
 				<outline text="}"/>
 				</outline>
 			<outline text=""/>
@@ -5454,6 +6610,25 @@
 					</outline>
 				<outline text="}"/>
 				</outline>
+			<outline text="function getTocKey (theUrl) { //12/10/26 by CC -- what a table of contents is remembered under: the site&apos;s origin, and for a page in a GitHub repo the repo and branch too, since every repo is at the same origin and each has its own; see BROWSING A GITHUB REPO in pageRequests.js. Throws when the address isn&apos;t one">
+				<outline text="const parsedUrl = new URL (theUrl);"/>
+				<outline text="const theHost = parsedUrl.hostname.toLowerCase ();"/>
+				<outline text="const theParts = parsedUrl.pathname.split (&quot;/&quot;); //&quot;&quot;, owner, repo, and what follows"/>
+				<outline text="if ((theHost === &quot;raw.githubusercontent.com&quot;) &amp;&amp; (theParts.length &gt;= 5)) {">
+					<outline text="if ((theParts [3] === &quot;refs&quot;) &amp;&amp; (theParts [4] === &quot;heads&quot;) &amp;&amp; (theParts.length &gt;= 7)) {">
+						<outline text="return (parsedUrl.origin + &quot;/&quot; + theParts [1] + &quot;/&quot; + theParts [2] + &quot;/&quot; + theParts [5]);"/>
+						<outline text="}"/>
+						</outline>
+					<outline text="return (parsedUrl.origin + &quot;/&quot; + theParts [1] + &quot;/&quot; + theParts [2] + &quot;/&quot; + theParts [3]);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="if (((theHost === &quot;github.com&quot;) || (theHost === &quot;www.github.com&quot;)) &amp;&amp; (theParts.length &gt;= 5) &amp;&amp; ((theParts [3] === &quot;tree&quot;) || (theParts [3] === &quot;blob&quot;) || (theParts [3] === &quot;raw&quot;))) {">
+					<outline text="return (parsedUrl.origin + &quot;/&quot; + theParts [1] + &quot;/&quot; + theParts [2] + &quot;/&quot; + theParts [4]);"/>
+					<outline text="}"/>
+					</outline>
+				<outline text="return (parsedUrl.origin);"/>
+				<outline text="}"/>
+				</outline>
 			<outline text="function getToc (theUrl) { //10/17/26 by CC -- a promise for the site&apos;s table of contents, parsed, or undefined; the app fetches once per site, the shell parses once per site"/>
 			<outline text="">
 				<outline text="/*  The outline is at /.well-known/toc.opml, Dave&apos;s choice: years,">
@@ -5465,7 +6640,7 @@
 				<outline text=""/>
 				<outline text="var theOrigin;"/>
 				<outline text="try {">
-					<outline text="theOrigin = new URL (theUrl).origin;"/>
+					<outline text="theOrigin = getTocKey (theUrl); //12/10/26 by CC -- it was the origin"/>
 					<outline text="}"/>
 					</outline>
 				<outline text="catch (err) {">
@@ -6191,7 +7366,7 @@
 					</outline>
 				<outline text="const flViewSource = theUrl.indexOf (prefixViewSource) === 0; //10/16/26 by CC -- fetch the page behind the prefix, show its text"/>
 				<outline text="const urlToGet = (flViewSource) ? theUrl.substr (prefixViewSource.length) : theUrl;"/>
-				<outline text="window.mdBrowser.getPage (urlToGet, flViewSource).then (function (theResult) { //11/21/26: flViewSource, so View Source of an HTML page shows the HTML, not its Markdown copy">
+				<outline text="window.mdBrowser.getPage (urlToGet, flViewSource, (flFromLink !== true) &amp;&amp; (flFromHistory !== true)).then (function (theResult) { //12/10/26: the third, the reader typed or pasted the address, so a GitHub repo&apos;s address opens its readme; a clicked link to a repo still goes to the historic browser. //11/21/26: flViewSource, so View Source of an HTML page shows the HTML, not its Markdown copy">
 					<outline text=""/>
 					<outline text="/*  11/12/26 by CC -- two ways the tab stays on the page it had.">
 						<outline text=""/>
@@ -7329,6 +8504,14 @@
 				<outline text="buttonStylesheets = document.querySelector (&quot;.buttonStylesheets&quot;); //10/27/26 by CC"/>
 				<outline text="buttonSource = document.querySelector (&quot;.buttonSource&quot;); //11/3/26 by CC"/>
 				<outline text="buttonSource.addEventListener (&quot;click&quot;, toggleSourceCommand);"/>
+				<outline text="if (window.mdBrowser.getEditorState !== undefined) { //12/8/26 by CC -- not in the demo">
+					<outline text="window.mdBrowser.getEditorState ().then (function (theState) {">
+						<outline text="editorState = theState;"/>
+						<outline text="updateNavButtons ();"/>
+						<outline text="});"/>
+						</outline>
+					<outline text="}"/>
+					</outline>
 				<outline text="divStylesheetsPanel = document.querySelector (&quot;.divStylesheetsPanel&quot;);"/>
 				<outline text="linkStylesheet = document.createElement (&quot;link&quot;); //after index.css, before the user&apos;s CSS, which applyUserCss keeps last"/>
 				<outline text="linkStylesheet.rel = &quot;stylesheet&quot;;"/>
@@ -7467,7 +8650,19 @@
 				<outline text="divMoreMenu.querySelectorAll (&quot;.divMoreMenuItem&quot;).forEach (function (divMoreMenuItem) {">
 					<outline text="divMoreMenuItem.addEventListener (&quot;click&quot;, function () {">
 						<outline text="divMoreMenu.classList.remove (&quot;showing&quot;);"/>
+						<outline text="if (divMoreMenuItem.classList.contains (&quot;disabled&quot;)) { //12/10/26 by CC">
+							<outline text="return;"/>
+							<outline text="}"/>
+							</outline>
 						<outline text="switch (divMoreMenuItem.dataset.command) {">
+							<outline text="case &quot;newPost&quot;: //12/8/26 by CC">
+								<outline text="newPostCommand ();"/>
+								<outline text="break;"/>
+								</outline>
+							<outline text="case &quot;editPost&quot;: //12/10/26 by CC">
+								<outline text="editCommand ();"/>
+								<outline text="break;"/>
+								</outline>
 							<outline text="case &quot;openDataFolder&quot;:">
 								<outline text="window.mdBrowser.openDataFolder ();"/>
 								<outline text="break;"/>
@@ -7730,6 +8925,18 @@
 							</outline>
 						<outline text="case &quot;viewSource&quot;:">
 							<outline text="viewSourceCommand ();"/>
+							<outline text="break;"/>
+							</outline>
+						<outline text="case &quot;newPost&quot;: //12/10/26 by CC -- the two from the File menu">
+							<outline text="newPostCommand ();"/>
+							<outline text="break;"/>
+							</outline>
+						<outline text="case &quot;editPost&quot;:">
+							<outline text="editCommand ();"/>
+							<outline text="break;"/>
+							</outline>
+						<outline text="case &quot;returnFromEditor&quot;: //12/8/26 by CC -- a bon:// address the editor sent the reader back with">
+							<outline text="returnFromEditor (theParam);"/>
 							<outline text="break;"/>
 							</outline>
 						<outline text="case &quot;openUrlInNewTab&quot;: //from the right-click menu on a link">

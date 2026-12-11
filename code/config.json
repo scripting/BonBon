@@ -17,5 +17,6 @@
 		"text/javascript": "js"
 		},
 	"ctSecsHandlerTimeout": 5,
-	"flOpenPdfsInSystemViewer": false
+	"flOpenPdfsInSystemViewer": false,
+	"urlForNewPost": "https://chat.bonbon.md/"
 	}

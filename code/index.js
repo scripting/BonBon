@@ -30,6 +30,7 @@ var tocOutlines = {}; //10/17/26 by CC -- origin -> the parsed table of contents
 var flSidebar = true; //10/17/26 by CC -- the reader's choice, open or closed, remembered; assigned at startup
 var urlHistory = []; //10/18/26 by CC -- every page visited, newest first, {url, title, when}, up to maxUrlHistory, for the typeahead; assigned at startup from the app, kept by addToUrlHistory
 var divLinkStatus; //10/29/26 by CC -- the box in the lower left corner that shows a link's address while the mouse is over it; assigned at startup
+var editorState = {accounts: {}, blogs: {}}; //12/8/26 by CC -- what the app knows about the reader's editors: their screenname and their blog, by the editor's domain; assigned at startup and when the reader comes back from an editor
 var buttonSource; //11/3/26 by CC -- the M-down button in the address bar: the page's Markdown as text, or the page; assigned at startup
 var buttonStylesheets, divStylesheetsPanel, linkStylesheet; //10/27/26 by CC -- the button in the address bar, the panel it opens, and the link in the head that carries the chosen stylesheet; assigned at startup
 var theStylesheets = [], nameStylesheet; //10/27/26 by CC -- the stylesheets in the data folder, [{name, title, url}], and the name of the one the reader chose; assigned at startup and by the panel
@@ -111,6 +112,435 @@ function updateNavButtons () {
 	buttonSource.classList.toggle ("disabled", theTab.source === undefined); //11/3/26 by CC -- dim when there's no Markdown to show
 	buttonSource.classList.toggle ("current", theTab.flShowSource);
 	buttonSource.title = (theTab.flShowSource) ? "Show the page" : "Show the Markdown source";
+	const editRec = getEditRec (theTab); //12/8/26 by CC
+	showEditThisPage (editRec);
+	enableEditorCommands (editRec); //12/10/26 by CC
+	if ((editRec !== undefined) && (editorState.blogs [editRec.editorDomain] !== editRec.urlBlog)) { //a page of the reader's: its site is their blog, where New Post comes back to
+		editorState.blogs [editRec.editorDomain] = editRec.urlBlog;
+		window.mdBrowser.setEditorBlog (editRec.editorDomain, editRec.urlBlog);
+		}
+	}
+
+/*  12/8/26 by CC -- THE EDITOR. New Post and the Edit button; the story is
+	in main.js, under THE EDITOR. The page says where it's edited and whose
+	it is, in two front matter lines, urlForEditing and screenname; the app
+	knows who the reader is on that editor's server from the last time they
+	came back from it. When the two names are the same the Edit this Page
+	button is there, after the text.  */
+
+function getUrlDomain (theUrl) { //chat.bonbon.md for https://chat.bonbon.md/?id=12; undefined if it isn't an address
+	try {
+		return (new URL (theUrl).host.toLowerCase ());
+		}
+	catch (err) {
+		return (undefined);
+		}
+	}
+function isWebUrl (theUrl) {
+	return ((typeof theUrl === "string") && ((theUrl.indexOf ("http://") === 0) || (theUrl.indexOf ("https://") === 0)));
+	}
+function getEditRec (theTab) { //{urlForEditing, editorDomain, urlBlog} when the tab's page is the reader's to edit, undefined when it isn't
+	const theFrontMatter = theTab.frontMatter;
+	if ((theFrontMatter === undefined) || theTab.flShowSource || !isWebUrl (theTab.url)) {
+		return (undefined);
+		}
+	if (!isWebUrl (theFrontMatter.urlForEditing) || (theFrontMatter.screenname === undefined)) {
+		return (undefined);
+		}
+	const editorDomain = getUrlDomain (theFrontMatter.urlForEditing);
+	if ((editorDomain === undefined) || (editorState.accounts [editorDomain] === undefined)) {
+		return (undefined);
+		}
+	if (String (editorState.accounts [editorDomain]) !== String (theFrontMatter.screenname)) {
+		return (undefined);
+		}
+	return ({
+		urlForEditing: theFrontMatter.urlForEditing,
+		editorDomain,
+		urlBlog: new URL (theTab.url).origin + "/"
+		});
+	}
+function showEditThisPage (editRec) { //the Edit this Page button, after the page's text, when the page is the reader's to edit; taken away when it isn't. Manila's button and Manila's words
+	if (divPage === undefined) {
+		return;
+		}
+	const buttonOld = divPage.querySelector (".buttonEditThisPage");
+	if (buttonOld !== null) {
+		buttonOld.remove ();
+		}
+	if (editRec !== undefined) {
+		const buttonEditThisPage = document.createElement ("button");
+		buttonEditThisPage.className = "buttonEditThisPage";
+		buttonEditThisPage.textContent = "Edit this Page";
+		buttonEditThisPage.addEventListener ("click", editCommand);
+		divPage.appendChild (buttonEditThisPage);
+		}
+	}
+function enableEditorCommands (editRec) { //12/10/26 by CC -- New post and Edit post, in the three-dot menu and the File menu (Dave: "add Edit post below New post. Dimmed if the user can't edit the post being viewed. And duplicate these two commands with the same behavior in the file menu"). In the demo there's no editor to go to, so both are dimmed there (Dave)
+	const flNewPost = window.mdBrowser.openEditor !== undefined;
+	const flEditPost = flNewPost && (editRec !== undefined);
+	if (divMoreMenu !== undefined) {
+		const divNewPost = divMoreMenu.querySelector ("[data-command=newPost]"), divEditPost = divMoreMenu.querySelector ("[data-command=editPost]");
+		if (divNewPost !== null) {
+			divNewPost.classList.toggle ("disabled", !flNewPost);
+			}
+		if (divEditPost !== null) {
+			divEditPost.classList.toggle ("disabled", !flEditPost);
+			}
+		}
+	if (window.mdBrowser.setEditPostEnabled !== undefined) { //the File menu is the app's
+		window.mdBrowser.setEditPostEnabled (flEditPost);
+		}
+	}
+function editCommand () { //the Edit this Page button: this post, in its editor
+	const theTab = currentTab ();
+	const editRec = getEditRec (theTab);
+	if (editRec !== undefined) {
+		window.mdBrowser.openEditor (editRec.urlForEditing, theTab.url);
+		}
+	}
+function newPostCommand () { //New Post in the three-dot menu: the reader's editor, coming back to their blog's home page; before we know where their blog is, to the page they're on
+	if (!isWebUrl (config.urlForNewPost)) {
+		alertDialog ("Can't start a new post because there's no address for your editor, urlForNewPost, in config.json in the data folder.");
+		return;
+		}
+	const editorDomain = getUrlDomain (config.urlForNewPost);
+	var urlPage = editorState.blogs [editorDomain];
+	if (!isWebUrl (urlPage)) {
+		urlPage = currentTab ().url;
+		}
+	if (!isWebUrl (urlPage)) {
+		urlPage = config.urlHomePage;
+		}
+	rememberPostLinks (urlPage); //12/10/26 by CC -- see THE NEW POST'S OWN PAGE
+	window.mdBrowser.openEditor (config.urlForNewPost, urlPage, true);
+	}
+
+/*  12/10/26 by CC -- THE NEW POST'S OWN PAGE. After New post and Publish
+	the reader came back to their blog's home page, where the new post
+	is, but the Edit this Page button is only on a post's own page, one
+	click further. Dave: "why don't we change that". Now the reader ends
+	up on the new post's own page.
+	
+	BonBon isn't told the new post's address, so it finds it. When New
+	post is chosen we note the links to posts that are on the blog's
+	home page, the ones whose text is #. When the reader comes back the
+	home page is shown, as before, and asked for every couple of
+	seconds; the first # link on it that wasn't there before is the new
+	post, and when its page is there the tab goes to it. It takes the
+	blog a few seconds to have the post. If no new link shows up in two
+	minutes, or we didn't get to note the links, the reader stays on
+	the home page, as it was before this.  */
+
+var newPostLinks = {}; //the blog's home page address -> {links, title}: the addresses of the posts linked from it when New post was chosen, and the blog's title
+
+function getPostLinks (theResult) { //the addresses the # links on a page point to, in the page's order
+	const theLinks = [];
+	if (theResult.flOk && (typeof theResult.html === "string")) {
+		const theDocument = new DOMParser ().parseFromString (theResult.html, "text/html");
+		theDocument.querySelectorAll ("a[href]").forEach (function (theLink) {
+			if (theLink.textContent.trim () === "#") {
+				try {
+					theLinks.push (new URL (theLink.getAttribute ("href"), theResult.url).href);
+					}
+				catch (err) {
+					}
+				}
+			});
+		}
+	return (theLinks);
+	}
+function rememberPostLinks (urlBlog) {
+	delete newPostLinks [urlBlog];
+	window.mdBrowser.getPage (urlBlog).then (function (theResult) {
+		if (theResult.flOk) {
+			newPostLinks [urlBlog] = {
+				links: getPostLinks (theResult),
+				title: (theResult.frontMatter === undefined) ? undefined : theResult.frontMatter.title
+				};
+			}
+		});
+	}
+
+/*  12/10/26 by CC -- THE POST, AT ONCE. Dave: after Publish the reader
+	waited a few seconds for the builder to make the post's page. He
+	wanted what WordPress does, you click Publish and you're looking at
+	your post ("i want that so badly"). His design: the editor has the
+	post in memory when it sends the reader back, so it puts it on the
+	return message, in a parameter named feedItem (his name, FeedLand's),
+	its own object for the post, the whole package, derived from the RSS
+	2.0 item. We draw the post from that the moment the reader arrives,
+	laid out the way the builder lays out a post's page, and swap in the
+	real page when the blog has it. After Update too.
+	
+	If the real page hasn't come in two minutes there's an error box,
+	and OK tries again (Dave; "i don't think it's ever going to happen").
+	With no feedItem on the message, an older editor, everything is as
+	it was before this.  */
+
+const secsBetweenEditorChecks = 2, maxSecsEditorChecks = 120; //12/8/26 by CC -- after the reader comes back from the editor: how often the page is asked for until its text changes, and when we stop asking
+const maxPostLinksToTry = 3; //when we look for the new post by its guid, how many of the newest posts on the blog's home page we ask about
+
+function getFeedItemMarkdown (feedItem) { //the post's Markdown, under the names an RSS item or the editor might give it; undefined when there's none
+	var theMarkdown;
+	["source:markdown", "markdowntext", "markdown"].forEach (function (name) {
+		if ((theMarkdown === undefined) && (typeof feedItem [name] === "string") && (feedItem [name].length > 0)) {
+			theMarkdown = feedItem [name];
+			}
+		});
+	return (theMarkdown);
+	}
+function showFeedItem (theTab, urlPage, feedItem, theAuthor, baseFrontMatter, callback) { //draw the post in the tab from what the editor sent; callback (flShown, theBody), theBody the post's text without its front matter. baseFrontMatter: for an edit, the front matter of the page as it was, so what the editor didn't send (the arrows, the date) stays as it is
+	const theMarkdown = (feedItem === undefined) ? undefined : getFeedItemMarkdown (feedItem);
+	if ((theMarkdown === undefined) || (window.mdBrowser.renderMarkdown === undefined)) {
+		callback (false);
+		return;
+		}
+	window.mdBrowser.renderMarkdown (theMarkdown).then (function (thePost) { //the post's own front matter comes off first
+		const theFrontMatter = {};
+		var x;
+		if (baseFrontMatter !== undefined) {
+			for (x in baseFrontMatter) {
+				theFrontMatter [x] = baseFrontMatter [x];
+				}
+			}
+		for (x in thePost.frontMatter) {
+			theFrontMatter [x] = thePost.frontMatter [x];
+			}
+		if (typeof feedItem.title === "string") { //the editor says what the title is now; an empty one means the post has none
+			if (feedItem.title.length > 0) {
+				theFrontMatter.title = feedItem.title;
+				}
+			else {
+				delete theFrontMatter.title;
+				}
+			}
+		if (theAuthor !== undefined) {
+			theFrontMatter.author = theAuthor;
+			}
+		if (typeof feedItem.pubDate === "string") {
+			theFrontMatter.pubDate = feedItem.pubDate;
+			}
+		else if (theFrontMatter.pubDate === undefined) {
+			theFrontMatter.pubDate = new Date ().toUTCString ();
+			}
+		if (isWebUrl (feedItem.guid)) { //what the builder does with the guid, so the Edit this Page button is here too
+			const editorDomain = getUrlDomain (feedItem.guid);
+			theFrontMatter.guid = feedItem.guid;
+			if (editorState.accounts [editorDomain] !== undefined) {
+				theFrontMatter.urlForEditing = feedItem.guid;
+				theFrontMatter.screenname = editorState.accounts [editorDomain];
+				}
+			}
+		var theText = ""; //the page, as the builder writes it: the title, the line that says who and when, the post
+		if (theFrontMatter.title !== undefined) {
+			theText += "# {{page.title}}\n\n";
+			}
+		theText += ((theFrontMatter.author === undefined) ? "{{page.pubDate}}" : "By {{page.author}} on {{page.pubDate}}") + ".\n\n";
+		theText += thePost.markdown;
+		window.mdBrowser.renderMarkdown (theText).then (function (thePage) {
+			if (tabs.indexOf (theTab) === -1) {
+				callback (false);
+				return;
+				}
+			stopWatching (theTab);
+			releasePdf (theTab);
+			theTab.url = urlPage;
+			theTab.kind = undefined;
+			theTab.flShowSource = false;
+			theTab.flListing = false;
+			theTab.urlContentLocation = undefined;
+			theTab.tocNeighbors = undefined;
+			theTab.html = expandMacros (thePage.html, theFrontMatter, urlPage);
+			theTab.source = theMarkdown;
+			theTab.frontMatter = theFrontMatter;
+			theTab.title = (theFrontMatter.title === undefined) ? urlPage : theFrontMatter.title;
+			theTab.scrollY = 0;
+			if (theTab === currentTab ()) {
+				inputAddress.value = urlPage;
+				showCurrentTab ();
+				}
+			else {
+				buildTabBar ();
+				}
+			callback (true, thePost.markdown.trim ());
+			});
+		});
+	}
+function pageNeverCame (theTab, tryAgain) { //the post is on the screen from what the editor sent, and the blog still doesn't have its page
+	if ((tabs.indexOf (theTab) !== -1) && (theTab === currentTab ()) && ($(".divAlertDialog:visible").length === 0)) {
+		alertDialog ("Can't show the post's page because your blog doesn't have it yet.", tryAgain);
+		}
+	}
+function watchForNewPost (theTab, urlBlog, feedItem, flShown) { //the reader is back from New post: when the blog's home page links to the new post, and that post's page is there, the tab goes to it. Answers false when we have no way to know the new post, and the caller does what it did before
+	const theBefore = newPostLinks [urlBlog];
+	const theGuid = (feedItem === undefined) ? undefined : feedItem.guid;
+	if ((theBefore === undefined) && (theGuid === undefined)) {
+		return (false);
+		}
+	delete newPostLinks [urlBlog];
+	const urlsOfBlog = [urlBlog]; //the addresses the home page goes by; the server may answer the folder's address with its index page's
+	var whenStart = new Date ();
+	function isTabStillThere () { //open, and still where we left it
+		return ((tabs.indexOf (theTab) !== -1) && (urlsOfBlog.indexOf (theTab.url) !== -1));
+		}
+	function checkAgain () {
+		if (((new Date () - whenStart) / 1000) < maxSecsEditorChecks) {
+			setTimeout (checkBlog, secsBetweenEditorChecks * 1000);
+			}
+		else {
+			if (flShown) {
+				pageNeverCame (theTab, function () {
+					whenStart = new Date ();
+					checkBlog ();
+					});
+				}
+			}
+		}
+	function tryCandidates (theCandidates, ix) { //the first of them that's the new post, and there: the tab goes to it
+		if (ix >= theCandidates.length) {
+			checkAgain ();
+			return;
+			}
+		const urlPost = theCandidates [ix];
+		window.mdBrowser.getPage (urlPost).then (function (theResult) {
+			if (!isTabStillThere ()) {
+				return;
+				}
+			const flIsThePost = theResult.flOk && ((theGuid === undefined) || ((theResult.frontMatter !== undefined) && (theResult.frontMatter.guid === theGuid)));
+			if (flIsThePost) {
+				loadUrl (theTab, urlPost);
+				}
+			else {
+				tryCandidates (theCandidates, ix + 1);
+				}
+			});
+		}
+	function checkBlog () {
+		window.mdBrowser.getPage (urlBlog).then (function (theResult) {
+			const theCandidates = [];
+			if (theResult.flOk && (urlsOfBlog.indexOf (theResult.url) === -1)) {
+				urlsOfBlog.push (theResult.url);
+				}
+			if (!isTabStillThere ()) { //closed, or the reader went somewhere else
+				return;
+				}
+			getPostLinks (theResult).forEach (function (urlPost) {
+				if (theBefore === undefined) { //we didn't note the links, the app was started since: the newest few, told apart by the guid
+					if (theCandidates.length < maxPostLinksToTry) {
+						theCandidates.push (urlPost);
+						}
+					}
+				else {
+					if (theBefore.links.indexOf (urlPost) === -1) {
+						theCandidates.push (urlPost);
+						}
+					}
+				});
+			tryCandidates (theCandidates, 0);
+			});
+		}
+	checkBlog ();
+	return (true);
+	}
+function watchForEditedPage (theTab, urlPage, sourceBefore, theBody, flShown) { //12/8/26 by CC -- the host takes a few seconds, or a minute, to have the new text. So the page is asked for until it comes back different from what the reader left, and then it's shown, with no reload from the reader (Dave: "the demo would be a lot more effective if the new edited text was already there when i brought the window to the front"). 12/10/26: theBody, the post's text as the editor sent it; when we don't know what the page said before, the page is the new one when that text is in it. flShown: the post is on the screen from what the editor sent, so if the page never comes there's an error box
+	var whenStart = new Date ();
+	function checkPage () {
+		if ((tabs.indexOf (theTab) === -1) || (theTab.url !== urlPage)) { //the tab was closed, or went somewhere else
+			return;
+			}
+		window.mdBrowser.getPage (urlPage).then (function (theResult) {
+			if ((tabs.indexOf (theTab) === -1) || (theTab.url !== urlPage)) {
+				return;
+				}
+			var flNewPage = false;
+			if (theResult.flOk && (typeof theResult.source === "string")) {
+				if (sourceBefore === undefined) {
+					flNewPage = (theBody === undefined) || (theBody.length === 0) || (theResult.source.indexOf (theBody) !== -1);
+					}
+				else {
+					flNewPage = theResult.source !== sourceBefore;
+					}
+				}
+			if (flNewPage) {
+				loadUrl (theTab, urlPage, true, true);
+				}
+			else {
+				if (((new Date () - whenStart) / 1000) < maxSecsEditorChecks) {
+					setTimeout (checkPage, secsBetweenEditorChecks * 1000);
+					}
+				else {
+					if (flShown) {
+						pageNeverCame (theTab, function () {
+							whenStart = new Date ();
+							checkPage ();
+							});
+						}
+					}
+				}
+			});
+		}
+	checkPage ();
+	}
+function returnFromEditor (theReturn) { //the reader is back from the editor: the page they left, in the tab it's in if it's still open, and its new text as soon as the host has it. 12/10/26: with the post on the message, feedItem, it's drawn at once, see THE POST, AT ONCE
+	editorState = {accounts: theReturn.accounts, blogs: theReturn.blogs};
+	const urlPage = theReturn.urlPage, feedItem = theReturn.feedItem;
+	const flNewPost = theReturn.flNewPost === true;
+	var ixTab = -1;
+	tabs.forEach (function (theTab, ix) {
+		if ((ixTab === -1) && (theTab.url === urlPage)) {
+			ixTab = ix;
+			}
+		});
+	const flHaveMarkdown = (feedItem !== undefined) && (getFeedItemMarkdown (feedItem) !== undefined) && (window.mdBrowser.renderMarkdown !== undefined);
+	if (flHaveMarkdown) {
+		var theTab, sourceBefore, theAuthor, baseFrontMatter;
+		if (ixTab === -1) { //no tab has the page: a new one, with nothing asked for, the post goes in it
+			theTab = insertTab (newTab (), false);
+			theTab.url = urlPage;
+			}
+		else {
+			if (ixTab !== ixCurrentTab) {
+				switchToTab (ixTab);
+				}
+			theTab = tabs [ixTab];
+			if (!flNewPost) { //what the page says now, to know when it has changed, and whose name is on it
+				sourceBefore = theTab.source;
+				baseFrontMatter = theTab.frontMatter;
+				theAuthor = (theTab.frontMatter === undefined) ? undefined : theTab.frontMatter.author;
+				}
+			}
+		if (flNewPost && (newPostLinks [urlPage] !== undefined)) {
+			theAuthor = newPostLinks [urlPage].title; //the blog's title is the name the builder puts on its posts
+			}
+		showFeedItem (theTab, urlPage, feedItem, theAuthor, baseFrontMatter, function (flShown, theBody) {
+			updateNavButtons ();
+			if (flNewPost) {
+				if (!watchForNewPost (theTab, urlPage, feedItem, flShown)) {
+					watchForEditedPage (theTab, urlPage, theTab.source, undefined, false);
+					}
+				}
+			else {
+				watchForEditedPage (theTab, urlPage, sourceBefore, theBody, flShown);
+				}
+			});
+		return;
+		}
+	if (ixTab === -1) { //the tab is gone: the page in a new one, as it is now
+		openUrlInNewTab (urlPage, false);
+		if (flNewPost) { //12/10/26 by CC -- THE NEW POST'S OWN PAGE
+			watchForNewPost (currentTab (), urlPage, feedItem, false);
+			}
+		}
+	else {
+		if (ixTab !== ixCurrentTab) {
+			switchToTab (ixTab);
+			}
+		updateNavButtons (); //the first return is how we learn who the reader is: the Edit this Page button, if the page is theirs
+		if (!(flNewPost && watchForNewPost (tabs [ixTab], urlPage, feedItem, false))) { //12/10/26 by CC -- after New post the tab goes on to the post's own page; one watcher or the other, never both, or they'd each load a page into the tab
+			watchForEditedPage (tabs [ixTab], urlPage, tabs [ixTab].source);
+			}
+		}
 	}
 
 function toggleSourceCommand () { //11/3/26 by CC -- THE MARKDOWN BUTTON. Dave's idea, 11/3: "add another icon that when you click it you see the markdown source, click it again and you see the rendering... it's just a display switch." The prior art is the rss.chat editor's switch. The tab remembers, so you come back to where you were in the page
@@ -1025,6 +1455,21 @@ function watchForUpdates (theTab) { //10/26/26 by CC -- LIVE RELOAD, Drummer's w
 	theSocket.onerror = function () {
 		};
 	}
+function getTocKey (theUrl) { //12/10/26 by CC -- what a table of contents is remembered under: the site's origin, and for a page in a GitHub repo the repo and branch too, since every repo is at the same origin and each has its own; see BROWSING A GITHUB REPO in pageRequests.js. Throws when the address isn't one
+	const parsedUrl = new URL (theUrl);
+	const theHost = parsedUrl.hostname.toLowerCase ();
+	const theParts = parsedUrl.pathname.split ("/"); //"", owner, repo, and what follows
+	if ((theHost === "raw.githubusercontent.com") && (theParts.length >= 5)) {
+		if ((theParts [3] === "refs") && (theParts [4] === "heads") && (theParts.length >= 7)) {
+			return (parsedUrl.origin + "/" + theParts [1] + "/" + theParts [2] + "/" + theParts [5]);
+			}
+		return (parsedUrl.origin + "/" + theParts [1] + "/" + theParts [2] + "/" + theParts [3]);
+		}
+	if (((theHost === "github.com") || (theHost === "www.github.com")) && (theParts.length >= 5) && ((theParts [3] === "tree") || (theParts [3] === "blob") || (theParts [3] === "raw"))) {
+		return (parsedUrl.origin + "/" + theParts [1] + "/" + theParts [2] + "/" + theParts [4]);
+		}
+	return (parsedUrl.origin);
+	}
 function getToc (theUrl) { //10/17/26 by CC -- a promise for the site's table of contents, parsed, or undefined; the app fetches once per site, the shell parses once per site
 
 	/*  The outline is at /.well-known/toc.opml, Dave's choice: years,
@@ -1035,7 +1480,7 @@ function getToc (theUrl) { //10/17/26 by CC -- a promise for the site's table of
 	
 	var theOrigin;
 	try {
-		theOrigin = new URL (theUrl).origin;
+		theOrigin = getTocKey (theUrl); //12/10/26 by CC -- it was the origin
 		}
 	catch (err) {
 		return (Promise.resolve (undefined));
@@ -1633,7 +2078,7 @@ function loadUrl (theTab, theUrl, flFromHistory, flKeepPlace, flFromLink) { //11
 		}
 	const flViewSource = theUrl.indexOf (prefixViewSource) === 0; //10/16/26 by CC -- fetch the page behind the prefix, show its text
 	const urlToGet = (flViewSource) ? theUrl.substr (prefixViewSource.length) : theUrl;
-	window.mdBrowser.getPage (urlToGet, flViewSource).then (function (theResult) { //11/21/26: flViewSource, so View Source of an HTML page shows the HTML, not its Markdown copy
+	window.mdBrowser.getPage (urlToGet, flViewSource, (flFromLink !== true) && (flFromHistory !== true)).then (function (theResult) { //12/10/26: the third, the reader typed or pasted the address, so a GitHub repo's address opens its readme; a clicked link to a repo still goes to the historic browser. //11/21/26: flViewSource, so View Source of an HTML page shows the HTML, not its Markdown copy
 		
 		/*  11/12/26 by CC -- two ways the tab stays on the page it had.
 			
@@ -2564,6 +3009,12 @@ function startup () {
 	buttonStylesheets = document.querySelector (".buttonStylesheets"); //10/27/26 by CC
 	buttonSource = document.querySelector (".buttonSource"); //11/3/26 by CC
 	buttonSource.addEventListener ("click", toggleSourceCommand);
+	if (window.mdBrowser.getEditorState !== undefined) { //12/8/26 by CC -- not in the demo
+		window.mdBrowser.getEditorState ().then (function (theState) {
+			editorState = theState;
+			updateNavButtons ();
+			});
+		}
 	divStylesheetsPanel = document.querySelector (".divStylesheetsPanel");
 	linkStylesheet = document.createElement ("link"); //after index.css, before the user's CSS, which applyUserCss keeps last
 	linkStylesheet.rel = "stylesheet";
@@ -2676,7 +3127,16 @@ function startup () {
 	divMoreMenu.querySelectorAll (".divMoreMenuItem").forEach (function (divMoreMenuItem) {
 		divMoreMenuItem.addEventListener ("click", function () {
 			divMoreMenu.classList.remove ("showing");
+			if (divMoreMenuItem.classList.contains ("disabled")) { //12/10/26 by CC
+				return;
+				}
 			switch (divMoreMenuItem.dataset.command) {
+				case "newPost": //12/8/26 by CC
+					newPostCommand ();
+					break;
+				case "editPost": //12/10/26 by CC
+					editCommand ();
+					break;
 				case "openDataFolder":
 					window.mdBrowser.openDataFolder ();
 					break;
@@ -2876,6 +3336,15 @@ function startup () {
 				break;
 			case "viewSource":
 				viewSourceCommand ();
+				break;
+			case "newPost": //12/10/26 by CC -- the two from the File menu
+				newPostCommand ();
+				break;
+			case "editPost":
+				editCommand ();
+				break;
+			case "returnFromEditor": //12/8/26 by CC -- a bon:// address the editor sent the reader back with
+				returnFromEditor (theParam);
 				break;
 			case "openUrlInNewTab": //from the right-click menu on a link
 				openUrlInNewTab (theParam, true);

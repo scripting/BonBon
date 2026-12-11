@@ -55,6 +55,7 @@ const defaultConfig = { //11/6/26 by CC -- what setConfig starts from for every 
 	outputFolder: "../forDave/site/", //the site's root: index.md, year/month/index.md, year/month/day.md, year/month/day/post.md, .well-known/toc.opml, .well-known/bonbon.json
 	urlSite: "https://dave.writersweb.org/", //where the output folder will be on the web, for the absolute links in toc.opml
 	author: "Dave Winer",
+	screenname: undefined, //12/8/26 by CC -- the writer's name on the server the posts were written on, when they came from a feed that says; bonbonSiteBuilder sets it
 	urlFeed: "http://scripting.com/rss.xml", //the feed the posts came from, for the source field, RSS 2.0's item source (Dave, 10/21/26)
 	feedTitle: "Scripting News", //its name, the other half of source
 	urlBlogBase: "http://scripting.com/", //where the posts' original pages are, for the link field
@@ -280,6 +281,10 @@ function getFrontMatter (postRec) { //everything we know about the post, as a YA
 	frontMatter.urlParent = postRec.urlParent; //10/29/26: the day's page, for the arrow pad's up arrow
 	if (postRec.guid !== undefined) { //11/6/26 by CC -- a post from a feed: the item's guid, its address where it was posted
 		frontMatter.guid = postRec.guid;
+		if ((config.screenname !== undefined) && ((postRec.guid.indexOf ("http://") === 0) || (postRec.guid.indexOf ("https://") === 0))) { //12/8/26 by CC -- THE EDIT BUTTON. Two lines a browser reads to offer Edit on the page, Manila's Edit This Page. urlForEditing is the address that opens this post in the editor it was written with, which for a post from rss.chat is its guid (Dave: "why not use guid"). screenname is whose post it is on that server. Both names are Dave's, 12/8
+			frontMatter.urlForEditing = postRec.guid;
+			frontMatter.screenname = config.screenname;
+			}
 		}
 	if (postRec.enclosure !== undefined) { //11/6/26 by CC -- the item's enclosure, the fields an outline post's front matter has
 		frontMatter.enclosure = postRec.enclosure.url;

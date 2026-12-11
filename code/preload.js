@@ -26,6 +26,21 @@ contextBridge.exposeInMainWorld ("mdBrowser", {
 	toggleDevTools: function () { //10/19/26 by CC -- Developer tools in the three-dot menu
 		return (ipcRenderer.invoke ("mdBrowser.toggleDevTools"));
 		},
+	openEditor: function (urlEditor, urlPage, flNewPost) { //12/8/26 by CC -- the editor, in the reader's browser, with the address that brings them back to urlPage; see THE EDITOR in main.js
+		return (ipcRenderer.invoke ("mdBrowser.openEditor", urlEditor, urlPage, flNewPost));
+		},
+	getEditorState: function () { //12/8/26 by CC -- {accounts, blogs}: the reader's screenname and blog for each editor's domain
+		return (ipcRenderer.invoke ("mdBrowser.getEditorState"));
+		},
+	renderMarkdown: function (theText) { //12/10/26 by CC -- {frontMatter, markdown, html} for a page's text, the way getPage answers for a Markdown page, with no request; for the post the editor hands back
+		return (ipcRenderer.invoke ("mdBrowser.renderMarkdown", theText));
+		},
+	setEditPostEnabled: function (flEnabled) { //12/10/26 by CC -- Edit post in the File menu, dimmed unless the page in front is the reader's to edit
+		return (ipcRenderer.invoke ("mdBrowser.setEditPostEnabled", flEnabled));
+		},
+	setEditorBlog: function (editorDomain, urlBlog) { //12/8/26 by CC -- the home page of the reader's blog, for New Post to come back to
+		return (ipcRenderer.invoke ("mdBrowser.setEditorBlog", editorDomain, urlBlog));
+		},
 	openDataFolder: function () { //10/16/26 by CC -- the folder with config.json, tabs, bookmarks and history, in the Finder
 		return (ipcRenderer.invoke ("mdBrowser.openDataFolder"));
 		},
@@ -79,8 +94,8 @@ contextBridge.exposeInMainWorld ("mdBrowser", {
 	getFavicon: function (theUrl) { //10/12/26 by CC -- the icon of the page's site as a data URL, or undefined when it has none
 		return (ipcRenderer.invoke ("mdBrowser.getFavicon", theUrl));
 		},
-	getPage: function (theUrl, flAsItCame) { //answers {flOk, url, frontMatter, html, source} or {flOk: false, url, status, message}. 11/21/26: flAsItCame, for View Source: an HTML page comes back as the HTML, its Markdown copy isn't looked for
-		return (ipcRenderer.invoke ("mdBrowser.getPage", theUrl, flAsItCame));
+	getPage: function (theUrl, flAsItCame, flTyped) { //12/10/26: flTyped, the reader typed or pasted the address, see BROWSING A GITHUB REPO in pageRequests.js. Answers {flOk, url, frontMatter, html, source} or {flOk: false, url, status, message}. 11/21/26: flAsItCame, for View Source: an HTML page comes back as the HTML, its Markdown copy isn't looked for
+		return (ipcRenderer.invoke ("mdBrowser.getPage", theUrl, flAsItCame, flTyped));
 		},
 	openInBrowser: function (theUrl) { //11/12/26 by CC -- the address opens in the reader's default browser; for a link to an HTML page
 		return (ipcRenderer.invoke ("mdBrowser.openInBrowser", theUrl));

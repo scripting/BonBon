@@ -28,6 +28,7 @@ var config = {
 		"text/javascript": "js"
 		},
 	ctSecsHandlerTimeout: 5, //11/19/26 by CC -- how long a page handler has to answer before the page is shown without it
+	urlForNewPost: "https://chat.bonbon.md/", //12/8/26 by CC -- where New Post in the three-dot menu takes you, the reader's editor; Dave's name, and his point: "it says it could be something other than rss.chat". See THE EDITOR
 	flOpenPdfsInSystemViewer: false, //11/21/26 by CC -- a PDF shows in the tab, as it does in the historic browsers; true hands it to the system's PDF viewer instead (Dave; the name is his to approve, and he did). There's no UI for it yet, it's set in config.json in the data folder
 	flCalendar: false //10/17/26 by CC -- the calendar beside the text when the site has a table of contents. 10/18: off by default and gone from the UI (Dave: "reader-hostile"); the code stays for when we come back to it
 	};
@@ -269,6 +270,7 @@ function getHistoryMenuItems () {
 	return (theItems);
 	}
 
+var flEditPostEnabled = false; //12/10/26 by CC -- is the page in front the reader's to edit? The shell says, see setEditPostEnabled
 function buildMenu () {
 	const historyMenu = [
 		{label: "Home", accelerator: "CmdOrCtrl+Shift+H", click: function () {sendCommand ("goHome");}},
@@ -310,6 +312,9 @@ function buildMenu () {
 			submenu: [
 				{label: "New Tab", accelerator: "CmdOrCtrl+T", click: function () {sendCommand ("newTab");}},
 				{label: "Close Tab", accelerator: "CmdOrCtrl+W", click: function () {sendCommand ("closeTab");}},
+				{type: "separator"},
+				{label: "New post", click: function () {sendCommand ("newPost");}}, //12/10/26 by CC -- the two from the three-dot menu, the same behavior (Dave); no keys, "let's save them and see if they are a user feature request"
+				{label: "Edit post", id: "editPost", enabled: flEditPostEnabled, click: function () {sendCommand ("editPost");}},
 				{type: "separator"},
 				{label: "Open local file...", click: openLocalFileCommand}, //no key, Dave 11/28/26: "open local file should not be cmd-o"; 11/27/26 by CC -- Dave: "add a command to the File menu, before Open data file with a separator, name of command Open local file..."
 				{type: "separator"},
@@ -621,7 +626,7 @@ function openPdfInSystemViewer (theResult, callback) { //callback (err)
 		});
 	}
 
-ipcMain.handle ("mdBrowser.getPage", function (event, theUrl, flAsItCame) { //11/21/26: flAsItCame, for View Source, see getPage in pageRequests.js
+ipcMain.handle ("mdBrowser.getPage", function (event, theUrl, flAsItCame, flTyped) { //12/10/26: flTyped, the reader typed or pasted the address. 11/21/26: flAsItCame, for View Source, see getPage in pageRequests.js
 	return (new Promise (function (resolve) {
 		pageRequests.getPage (theUrl, function (theResult) {
 			if (theResult.flOk && (theResult.kind === "pdf") && config.flOpenPdfsInSystemViewer && (flAsItCame !== true)) { //11/21/26 by CC
@@ -637,13 +642,160 @@ ipcMain.handle ("mdBrowser.getPage", function (event, theUrl, flAsItCame) { //11
 			else {
 				pageHandlers.handlePage (theUrl, theResult, resolve); //11/19/26 by CC -- a page that isn't Markdown goes to its handler, if there's one for its extension
 				}
-			}, flAsItCame === true);
+			}, flAsItCame === true, flTyped === true);
 		}));
 	});
 
 ipcMain.handle ("mdBrowser.openInBrowser", function (event, theUrl) { //11/12/26 by CC -- a link to an HTML page opens in the reader's default browser (Dave); web addresses only
 	if ((typeof theUrl === "string") && ((theUrl.indexOf ("http://") === 0) || (theUrl.indexOf ("https://") === 0))) {
 		shell.openExternal (theUrl);
+		}
+	});
+
+/*  12/8/26 by CC -- THE EDITOR. Dave's design, 12/8, "based on how edit
+	button worked in manila". BonBon doesn't have an editor, it sends you to
+	one: New Post in the three-dot menu opens the address in urlForNewPost,
+	and the Edit button in the toolbar opens the address the page gives in
+	its front matter, urlForEditing. Both open in the reader's historic
+	browser, where they're signed in.
+
+	THE RETURN TRIP. We add urlForReturn to the editor's address, a bon://
+	address. When the post is saved the editor sends the reader there, with
+	screenname added, the reader's name on that server. That's how BonBon
+	learns who the reader is, and the Edit button is only there on a page
+	whose front matter has the same screenname (Dave: "the edit button
+	signals you are authorized to edit"). The editor is what really decides
+	who can change a post.
+
+	Our return address carries a number we made up for the trip. A bon://
+	link that says screenname without a number we're waiting for is an
+	ordinary link, so a link someone else wrote can't tell BonBon who you
+	are.
+
+	editor.json in the data folder remembers, for each editor's domain, the
+	screenname and the home page of the reader's blog (the site of a page
+	that was theirs), which is where New Post comes back to.  */
+
+const fnameEditor = "editor.json";
+const maxEditorReturns = 20; //trips to an editor we're still waiting to hear back from; the oldest is dropped
+var editorState; //assigned by getEditorState
+
+function getEditorState () {
+	if (editorState === undefined) {
+		editorState = {accounts: {}, blogs: {}, returns: []};
+		try {
+			const jstruct = JSON.parse (fs.readFileSync (pathTool.join (app.getPath ("userData"), fnameEditor)).toString ());
+			for (var x in editorState) {
+				if ((jstruct [x] !== undefined) && (typeof jstruct [x] === "object")) {
+					editorState [x] = jstruct [x];
+					}
+				}
+			}
+		catch (err) {
+			}
+		}
+	return (editorState);
+	}
+function saveEditorState () {
+	try {
+		fs.writeFileSync (pathTool.join (app.getPath ("userData"), fnameEditor), JSON.stringify (getEditorState (), undefined, "\t"));
+		}
+	catch (err) {
+		console.log ("Can't save " + fnameEditor + " because " + err.message);
+		}
+	}
+function isWebUrl (theUrl) {
+	return ((typeof theUrl === "string") && ((theUrl.indexOf ("http://") === 0) || (theUrl.indexOf ("https://") === 0)));
+	}
+function getEditorDomain (urlEditor) { //chat.bonbon.md for https://chat.bonbon.md/?id=12; undefined if it isn't a web address
+	try {
+		return (new URL (urlEditor).host.toLowerCase ());
+		}
+	catch (err) {
+		return (undefined);
+		}
+	}
+function openEditor (urlEditor, urlPage, flNewPost) { //open the editor in the reader's browser, with the address that brings them back to urlPage. 12/10/26: flNewPost, it's New post, so on the way back the shell goes on to the new post's own page
+	if (!isWebUrl (urlEditor) || !isWebUrl (urlPage)) {
+		return (false);
+		}
+	const theState = getEditorState ();
+	const theToken = require ("crypto").randomBytes (8).toString ("hex");
+	var theReturnUrl = new URL (urlPage);
+	theReturnUrl.searchParams.set ("returnToken", theToken);
+	const urlForReturn = "bon://" + theReturnUrl.host + theReturnUrl.pathname + theReturnUrl.search;
+	var theEditorUrl = new URL (urlEditor);
+	theEditorUrl.searchParams.set ("urlForReturn", urlForReturn);
+	theState.returns.push ({token: theToken, urlPage, editorDomain: getEditorDomain (urlEditor), flNewPost: flNewPost === true, when: new Date ()});
+	while (theState.returns.length > maxEditorReturns) {
+		theState.returns.shift ();
+		}
+	saveEditorState ();
+	shell.openExternal (theEditorUrl.toString ());
+	return (true);
+	}
+function getEditorReturn (theUrl) { //is this bon:// address a reader coming back from an editor? Answers {urlPage, flChanged} or undefined
+	var theReturn;
+	try {
+		const theParsedUrl = new URL ("http://" + theUrl.substr ("bon://".length));
+		const theToken = theParsedUrl.searchParams.get ("returnToken");
+		if (theToken !== null) {
+			const theState = getEditorState ();
+			theState.returns.forEach (function (item, ix) {
+				if ((theReturn === undefined) && (item.token === theToken)) {
+					const screenname = theParsedUrl.searchParams.get ("screenname");
+					if ((screenname !== null) && (screenname.length > 0) && (item.editorDomain !== undefined)) {
+						theState.accounts [item.editorDomain] = screenname;
+						}
+					theReturn = {urlPage: item.urlPage, flNewPost: item.flNewPost === true, feedItem: undefined};
+					const jsontext = theParsedUrl.searchParams.get ("feedItem"); //12/10/26 by CC -- the post itself, the editor's own object for it (Dave: "it sends the whole package"); see THE POST, AT ONCE in index.js
+					if (jsontext !== null) {
+						try {
+							const jstruct = JSON.parse (jsontext);
+							if ((typeof jstruct === "object") && (jstruct !== null) && !Array.isArray (jstruct)) {
+								theReturn.feedItem = jstruct;
+								}
+							}
+						catch (err) {
+							console.log ("Can't use the feedItem the editor sent because it didn't parse: " + err.message);
+							}
+						}
+					theState.returns.splice (ix, 1);
+					}
+				});
+			if (theReturn !== undefined) {
+				saveEditorState ();
+				}
+			}
+		}
+	catch (err) {
+		}
+	return (theReturn);
+	}
+
+ipcMain.handle ("mdBrowser.openEditor", function (event, urlEditor, urlPage, flNewPost) {
+	return (openEditor (urlEditor, urlPage, flNewPost));
+	});
+ipcMain.handle ("mdBrowser.renderMarkdown", function (event, theText) { //12/10/26 by CC -- {frontMatter, markdown, html} for a page's text, no request
+	return (pageRequests.renderMarkdown (theText));
+	});
+ipcMain.handle ("mdBrowser.setEditPostEnabled", function (event, flEnabled) { //12/10/26 by CC -- Edit post in the File menu
+	flEditPostEnabled = flEnabled === true;
+	const theMenu = Menu.getApplicationMenu ();
+	const theItem = (theMenu === null) ? null : theMenu.getMenuItemById ("editPost");
+	if (theItem !== null) {
+		theItem.enabled = flEditPostEnabled;
+		}
+	});
+ipcMain.handle ("mdBrowser.getEditorState", function (event) { //{accounts, blogs}, each by the editor's domain
+	const theState = getEditorState ();
+	return ({accounts: theState.accounts, blogs: theState.blogs});
+	});
+ipcMain.handle ("mdBrowser.setEditorBlog", function (event, editorDomain, urlBlog) { //the shell saw a page that's the reader's: its site is their blog
+	const theState = getEditorState ();
+	if ((typeof editorDomain === "string") && isWebUrl (urlBlog) && (theState.blogs [editorDomain] !== urlBlog)) {
+		theState.blogs [editorDomain] = urlBlog;
+		saveEditorState ();
 		}
 	});
 
@@ -689,6 +841,14 @@ function openBonUrl (theUrl) {
 		urlsWaitingToOpen.push (pageUrl);
 		}
 	else {
+		const theReturn = getEditorReturn (theUrl); //12/8/26 by CC -- the reader coming back from an editor: the page they left is shown again, fresh; see THE EDITOR
+		if (theReturn !== undefined) {
+			const theState = getEditorState ();
+			mainWindow.webContents.send ("mdBrowser.command", "returnFromEditor", {urlPage: theReturn.urlPage, flNewPost: theReturn.flNewPost, feedItem: theReturn.feedItem, accounts: theState.accounts, blogs: theState.blogs});
+			mainWindow.show ();
+			mainWindow.focus ();
+			return;
+			}
 		mainWindow.webContents.send ("mdBrowser.command", "openUrlInNewTab", pageUrl);
 		mainWindow.show ();
 		mainWindow.focus ();
@@ -700,9 +860,90 @@ app.on ("open-url", function (event, theUrl) {
 	openBonUrl (theUrl);
 	});
 
+/*  12/10/26 by CC -- BON:// ON WINDOWS AND LINUX. The Mac hands a bon://
+	address to the running app, the open-url event above. Windows and
+	Linux don't: they start the program again with the address on its
+	command line. So there the app allows one copy of itself; a second
+	one hands its command line to the first and quits, and the first
+	opens the address and comes to the front. That's what brings the
+	reader back from the editor. An address on the command line of the
+	first copy is opened when its window is ready.
+	
+	Linux also has to be told that BonBon opens bon:// addresses, with a
+	desktop file, since BonBon arrives as a zip and nothing installs
+	one. We write it in the reader's own applications folder at startup
+	and register it.
+	
+	Written without a Windows or Linux machine to try it on (Dave: "let
+	the users help us"). None of it runs on the Mac.  */
+
+function getBonUrlFromArgs (theArgs) { //the bon:// address on a command line, or undefined
+	var urlFound;
+	theArgs.forEach (function (theArg) {
+		if ((urlFound === undefined) && (typeof theArg === "string") && (theArg.toLowerCase ().indexOf ("bon://") === 0)) {
+			urlFound = theArg;
+			}
+		});
+	return (urlFound);
+	}
+function registerBonOnLinux () {
+	try {
+		const folderApplications = pathTool.join (app.getPath ("home"), ".local", "share", "applications");
+		const fnameDesktop = "bonbon.desktop";
+		const theText = "[Desktop Entry]\nType=Application\nName=BonBon\nExec=\"" + process.execPath + "\" %u\nTerminal=false\nMimeType=x-scheme-handler/bon;\n";
+		fs.mkdirSync (folderApplications, {recursive: true});
+		fs.writeFileSync (pathTool.join (folderApplications, fnameDesktop), theText);
+		require ("child_process").execFile ("xdg-mime", ["default", fnameDesktop, "x-scheme-handler/bon"], function (err) {
+			if (err) {
+				console.log ("Can't register bon:// addresses because xdg-mime said: " + err.message);
+				}
+			});
+		}
+	catch (err) {
+		console.log ("Can't register bon:// addresses because " + err.message);
+		}
+	}
+var flSecondCopy = false; //true in a copy that found another one running; it's on its way out and opens no window
+if (process.platform !== "darwin") {
+	if (app.requestSingleInstanceLock ()) {
+		app.on ("second-instance", function (event, theArgs) {
+			const theUrl = getBonUrlFromArgs (theArgs);
+			if (theUrl === undefined) { //BonBon was started again with no address: the window comes to the front
+				if (mainWindow !== undefined) {
+					if (mainWindow.isMinimized ()) {
+						mainWindow.restore ();
+						}
+					mainWindow.show ();
+					mainWindow.focus ();
+					}
+				}
+			else {
+				if ((mainWindow !== undefined) && mainWindow.isMinimized ()) {
+					mainWindow.restore ();
+					}
+				openBonUrl (theUrl);
+				}
+			});
+		const urlAtStart = getBonUrlFromArgs (process.argv);
+		if (urlAtStart !== undefined) {
+			openBonUrl (urlAtStart); //the window isn't there yet, so it waits, see urlsWaitingToOpen
+			}
+		if (process.platform === "linux") {
+			registerBonOnLinux ();
+			}
+		}
+	else {
+		flSecondCopy = true;
+		app.quit ();
+		}
+	}
+
 app.whenReady ().then (function () {
+	if (flSecondCopy) { //12/10/26 by CC -- see BON:// ON WINDOWS AND LINUX
+		return;
+		}
 	readConfig ();
-	pageRequests.init ({maxRedirects: config.maxRedirects, userAgent: "Markdown Browser/" + app.getVersion (), electronNet: net, flLocalFiles: true}); //11/2/26 by CC -- what the requests need from the app; the demo's server sets its own
+	pageRequests.init ({maxRedirects: config.maxRedirects, userAgent: "Markdown Browser/" + app.getVersion (), electronNet: net, flLocalFiles: true, flGitHubRepos: true}); //12/10/26: flGitHubRepos //11/2/26 by CC -- what the requests need from the app; the demo's server sets its own
 	moveDataFromOldName ();
 	seedStylesheets (); //10/27/26 by CC
 	pageHandlers.init ({extensionsForTypes: config.extensionsForTypes, ctSecsHandlerTimeout: config.ctSecsHandlerTimeout}); //11/19/26 by CC

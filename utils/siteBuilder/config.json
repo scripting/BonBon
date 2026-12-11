@@ -1,8 +1,10 @@
 {
-	"myDomain": "build.bonbon.blog",
-	"opmlListUrl": "https://chat.bonbon.blog/data/subs.opml",
-	"blogsDomain": "bonbon.blog",
+	"myDomain": "bonbon.md",
+	"opmlListUrl": "https://chat.bonbon.md/data/subs.opml",
+	"blogsDomain": "bonbon.md",
 	"blogsFolder": "../",
-	"reservedNames": ["chat", "build", "www"],
-	"ctMinutesBetwPolls": 1
+	"reservedNames": ["chat", "www"],
+	"ctMinutesBetwPolls": 1,
+	"urlHomePage": "https://dave.writersweb.org/bonbon/homepage.md",
+	"urlAppList": "http://localhost:1349/list"
 	}

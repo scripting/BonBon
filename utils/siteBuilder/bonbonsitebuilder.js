@@ -47,6 +47,15 @@
 	public address when the feed updates, and we read the feed again.
 	The request is renewed every 23 hours. A poll backs it up.
 
+	5. 12/7/26 by CC -- it's the host too. Dave: "what we're doing
+	is hosting", "it's like manila", and closer, Radio's community
+	server. The app sits at the bare domain, bonbon.md, where PagePark
+	hands it every address that ends with that name, so it does the
+	routing itself, it has the list of who's there: the home page at
+	the bare domain, its text from urlHomePage, a page Dave edits; a
+	blog's files at the blog's address; and an address that belongs to
+	another PagePark app, chat.bonbon.md, passed along to that app.
+
 	Run from this folder:
 
 		node bonbonsitebuilder.js
@@ -66,11 +75,11 @@ const qs = require ("querystring");
 const opml = require ("opml");
 const generator = require ("./generator.js");
 
-const myVersion = "0.2.0", myProductName = "bonbonSiteBuilder";
+const myVersion = "0.2.2", myProductName = "bonbonSiteBuilder";
 
 var config = {
 	port: 1447, //for a run by hand; on a PagePark server PORT wins
-	flPostEnabled: true, //the rssCloud ping is a POST
+	flPostEnabled: false, //12/7/26 by CC -- we read a POST's body ourselves, in getPostBody, so a request we pass along to another app still has its body
 	flAllowAccessFromAnywhere: true,
 	flLogToConsole: false,
 	myDomain: undefined, //this app's public address, where the rssCloud server sends its pings; without one, no rssCloud, the poll alone
@@ -87,12 +96,18 @@ var config = {
 	blogsDomain: undefined, //what goes after the person's name in a blog's address: bonbon.blog makes bull.bonbon.blog
 	blogsFolder: "../", //where the blogs' folders are made, each named for the blog's address; on a PagePark server, the domains folder
 	reservedNames: [], //names that never become a blog, the ones the domain uses for something else
+	urlHomePage: undefined, //12/7/26 by CC -- the Markdown page shown at the bare domain; without one, the bare domain shows what /now shows
+	ctSecsHomePageCache: 10, //12/7/26 by CC -- how long a copy of the home page is used before we ask for it again
+	urlAppList: undefined, //12/7/26 by CC -- where PagePark lists its apps and their ports, so an address that belongs to another app can be passed along to it; without one, nothing is passed along
+	ctSecsAppListCache: 60, //12/7/26 by CC
 	blogs: [] //blogs that aren't in the list, one per blog: {urlFeed, urlSite, outputFolder}, the feed, the blog's address on the web, and its folder on disk
 	};
 var theBlogs = []; //one record per blog, from the server's list and from config.blogs
 var namesNotTaken = {}; //the names in the list we've already said we can't make a blog for, so the log says it once
 var buildQueue = []; //the blogs waiting to be built, in order; one build at a time
 var flBuilding = false;
+var homePageCache = {theText: undefined, when: undefined}; //12/7/26 by CC
+var appListCache = {theList: undefined, when: undefined}; //12/7/26 by CC
 
 const headerKeys = ["title", "link", "guid", "pubDate", "enclosure", "enclosureType", "enclosureLength"]; //the @lines at the top of a post file; anything else is the body
 
@@ -397,6 +412,7 @@ function getBlogName (urlSite) { //the name of a blog's folder under the data fo
 			outputFolder: blogRec.outputFolder,
 			urlSite: blogRec.urlSite,
 			author: blogRec.author,
+			screenname: blogRec.screenname, //12/8/26 by CC
 			urlFeed: blogRec.urlFeed,
 			feedTitle: blogRec.feedTitle,
 			feedDescription: blogRec.feedDescription,
@@ -438,6 +454,17 @@ function getBlogName (urlSite) { //the name of a blog's folder under the data fo
 		}
 
 //reading the feeds
+	function getScreennameFromFeed (theFeed) { //12/8/26 by CC -- the writer's name on the editor's server, from the feed's source:account element, <source:account service="rss.chat">dave</source:account>; undefined when the feed doesn't say. It goes in each post's front matter, so a browser can tell whose page it is
+		var screenname;
+		if (theFeed.accounts !== undefined) {
+			for (var service in theFeed.accounts) {
+				if (screenname === undefined) {
+					screenname = theFeed.accounts [service];
+					}
+				}
+			}
+		return (screenname);
+		}
 	function readFeed (blogRec, callback) { //every item in the feed: a post file for each new or changed one; answers the number written
 		reallysimple.readFeed (blogRec.urlFeed, function (err, theFeed) {
 			if (err) {
@@ -451,6 +478,7 @@ function getBlogName (urlSite) { //the name of a blog's folder under the data fo
 			blogRec.author = theFeed.title; //the feed's name is the writer's name on an rss.chat feed; the front matter's author
 			blogRec.urlBlogBase = theFeed.link;
 			blogRec.cloud = theFeed.cloud;
+			blogRec.screenname = getScreennameFromFeed (theFeed); //12/8/26 by CC
 			var ctWritten = 0, theWritten = [];
 			theFeed.items.forEach (function (item) {
 				const fname = getPostFileForItem (blogRec, item);
@@ -585,8 +613,213 @@ function getBlogName (urlSite) { //the name of a blog's folder under the data fo
 			whenLastBuild: (blogRec.lastStats === undefined) ? undefined : blogRec.lastStats.when
 			});
 		}
+	function getBlogForHost (host) { //12/7/26 by CC -- the blog whose address has this host name, dave.bonbon.md; undefined if there's none
+		var theBlog;
+		theBlogs.forEach (function (blogRec) {
+			if (getBlogName (blogRec.urlSite) === host) {
+				theBlog = blogRec;
+				}
+			});
+		return (theBlog);
+		}
+	function getTypeForFile (f) { //12/7/26 by CC -- the types PagePark sent a blog's files with
+		const ext = utils.stringLower (utils.stringLastField (f, "."));
+		switch (ext) {
+			case "md":
+				return ("text/markdown; charset=utf-8");
+			case "opml": case "xml":
+				return ("text/xml");
+			default:
+				return (utils.httpExt2MIME (ext, "text/plain"));
+			}
+		}
+	function serveBlogFile (blogRec, theRequest) { //12/7/26 by CC -- a file from the blog's folder; the address alone redirects to index.md, as PagePark did it
+		const blogFolder = pathTool.resolve (blogRec.outputFolder);
+		var path, f, headers = new Object ();
+		function notFound () {
+			theRequest.httpReturn (404, "text/plain", "Not found.");
+			}
+		function redirectTo (url) {
+			theRequest.httpReturn (302, "text/plain", "302 REDIRECT", {location: url});
+			}
+		try {
+			path = decodeURIComponent (theRequest.path);
+			}
+		catch (err) {
+			notFound ();
+			return;
+			}
+		if ((theRequest.lowermethod !== "get") && (theRequest.lowermethod !== "head")) {
+			notFound ();
+			return;
+			}
+		if (path === "/") {
+			redirectTo (blogRec.urlSite + "index.md");
+			return;
+			}
+		if (path.indexOf ("\0") !== -1) {
+			notFound ();
+			return;
+			}
+		f = pathTool.resolve (blogFolder, "." + path);
+		if (!utils.beginsWith (f, blogFolder + pathTool.sep)) { //outside the blog's folder
+			notFound ();
+			return;
+			}
+		if (f === blogFolder + pathTool.sep + "config.json") { //PagePark's settings for the folder, not part of the blog
+			notFound ();
+			return;
+			}
+		if (utils.endsWith (path, "/")) { //a folder's page is its index.md
+			f = pathTool.join (f, "index.md");
+			headers ["Content-Location"] = path + "index.md";
+			}
+		fs.readFile (f, function (err, data) {
+			if (err) {
+				if (err.code === "EISDIR") {
+					redirectTo (theRequest.path + "/");
+					}
+				else {
+					notFound ();
+					}
+				}
+			else {
+				theRequest.httpReturn (200, getTypeForFile (f), data, headers);
+				}
+			});
+		}
+	function getHomePage (callback) { //12/7/26 by CC -- the text of the page at urlHomePage; when it can't be read, the last copy we got
+		if ((homePageCache.theText !== undefined) && (utils.secondsSince (homePageCache.when) < config.ctSecsHomePageCache)) {
+			callback (undefined, homePageCache.theText);
+			}
+		else {
+			request ({url: config.urlHomePage, headers: {"User-Agent": myProductName + "/" + myVersion, "Accept": "text/markdown"}}, function (err, response, body) {
+				var message;
+				if (err) {
+					message = "Can't get the home page from " + config.urlHomePage + " because " + err.message + ".";
+					}
+				else if (response.statusCode !== 200) {
+					message = "Can't get the home page from " + config.urlHomePage + " because the server said " + response.statusCode + ".";
+					}
+				if (message === undefined) {
+					homePageCache.theText = body;
+					homePageCache.when = new Date ();
+					callback (undefined, body);
+					}
+				else {
+					console.log (nowString () + ": " + message);
+					if (homePageCache.theText === undefined) {
+						callback ({message});
+						}
+					else {
+						callback (undefined, homePageCache.theText);
+						}
+					}
+				});
+			}
+		}
+	function getAppPort (host, callback) { //12/7/26 by CC -- the port of the PagePark app at exactly this address; undefined if there's none
+		function findPort (theList) {
+			var thePort;
+			theList.forEach (function (item) {
+				if ((typeof item.domain === "string") && (item.domain.toLowerCase () === host) && item.running) {
+					thePort = item.port;
+					}
+				});
+			return (thePort);
+			}
+		if (config.urlAppList === undefined) {
+			callback (undefined);
+			}
+		else if ((appListCache.theList !== undefined) && (utils.secondsSince (appListCache.when) < config.ctSecsAppListCache)) {
+			callback (findPort (appListCache.theList));
+			}
+		else {
+			request ({url: config.urlAppList}, function (err, response, body) {
+				var theList;
+				if (err) {
+					console.log (nowString () + ": Can't get the list of apps from " + config.urlAppList + " because " + err.message + ".");
+					}
+				else {
+					try {
+						theList = JSON.parse (body);
+						}
+					catch (err) {
+						console.log (nowString () + ": Can't read the list of apps from " + config.urlAppList + " because " + err.message + ".");
+						}
+					}
+				if (Array.isArray (theList)) {
+					appListCache.theList = theList;
+					appListCache.when = new Date ();
+					callback (findPort (theList));
+					}
+				else {
+					callback ((appListCache.theList === undefined) ? undefined : findPort (appListCache.theList)); //the last list we got is better than none
+					}
+				});
+			}
+		}
+	function passAlongRequest (theRequest, port) { //12/7/26 by CC -- hand the request to the app on this port and its answer back, from PagePark's delegateRequest; the Host header stays the public one, so the app never takes an outside request for a local one
+		const httpRequest = theRequest.sysRequest, httpResponse = theRequest.sysResponse;
+		const forwardedFor = httpRequest.headers ["x-forwarded-for"];
+		const options = {
+			url: "http://localhost:" + port + httpRequest.url,
+			followRedirect: false,
+			headers: {
+				"Host": httpRequest.headers.host,
+				"X-Forwarded-Host": theRequest.lowerhost,
+				"X-Forwarded-For": (forwardedFor === undefined) ? httpRequest.connection.remoteAddress : forwardedFor
+				}
+			};
+		function handleError (err) {
+			if (err) {
+				console.log (nowString () + ": passAlongRequest: error == " + err.message);
+				if (!httpResponse.headersSent) {
+					theRequest.httpReturn (500, "text/plain", err.message);
+					}
+				}
+			}
+		var req = httpRequest.pipe (request (options));
+		req.on ("error", handleError);
+		req.pipe (httpResponse).on ("error", handleError);
+		}
+	function getPostBody (theRequest, callback) { //12/7/26 by CC -- the body of a POST, as davehttp reads it when flPostEnabled is true
+		var body = "";
+		theRequest.sysRequest.on ("data", function (data) {
+			body += data;
+			});
+		theRequest.sysRequest.on ("end", function () {
+			callback (body);
+			});
+		}
+	function isMyHost (theRequest) { //12/7/26 by CC -- true when the request is for this app itself: the bare domain, www in front of it, a call from this machine, or any request when no domain is set
+		if ((config.myDomain === undefined) || theRequest.flLocalRequest) {
+			return (true);
+			}
+		else {
+			const myDomain = config.myDomain.toLowerCase ();
+			return ((theRequest.lowerhost === myDomain) || (theRequest.lowerhost === "www." + myDomain));
+			}
+		}
 	function handleHttpRequest (theRequest) {
 		const params = theRequest.params;
+		if (!isMyHost (theRequest)) { //12/7/26 by CC -- a blog's address, or another app's
+			const theBlog = getBlogForHost (theRequest.lowerhost);
+			if (theBlog === undefined) {
+				getAppPort (theRequest.lowerhost, function (port) {
+					if (port === undefined) {
+						theRequest.httpReturn (404, "text/plain", "There's no site at " + theRequest.lowerhost + ".");
+						}
+					else {
+						passAlongRequest (theRequest, port);
+						}
+					});
+				}
+			else {
+				serveBlogFile (theBlog, theRequest);
+				}
+			return (true);
+			}
 		function returnData (jstruct) {
 			theRequest.httpReturn (200, "application/json", utils.jsonStringify (jstruct));
 			}
@@ -611,23 +844,37 @@ function getBlogName (urlSite) { //the name of a blog's folder under the data fo
 			case "post":
 				switch (theRequest.lowerpath) {
 					case config.feedUpdatedCallback: //the rssCloud server says a feed changed: url= names it
-						const jstruct = qs.parse (theRequest.postBody);
-						const blogRec = getBlogForFeed (jstruct.url);
-						if (blogRec === undefined) {
-							console.log (nowString () + ": rssCloud pinged for " + jstruct.url + ", not one of our feeds.");
-							theRequest.httpReturn (200, "text/plain", "Not one of our feeds, but thanks.");
-							}
-						else {
-							console.log (nowString () + ": rssCloud says " + jstruct.url + " changed.");
-							readFeedAndBuild (blogRec);
-							theRequest.httpReturn (200, "text/plain", "Thanks for the update.");
-							}
+						getPostBody (theRequest, function (postBody) { //12/7/26 by CC
+							const jstruct = qs.parse (postBody);
+							const blogRec = getBlogForFeed (jstruct.url);
+							if (blogRec === undefined) {
+								console.log (nowString () + ": rssCloud pinged for " + jstruct.url + ", not one of our feeds.");
+								theRequest.httpReturn (200, "text/plain", "Not one of our feeds, but thanks.");
+								}
+							else {
+								console.log (nowString () + ": rssCloud says " + jstruct.url + " changed.");
+								readFeedAndBuild (blogRec);
+								theRequest.httpReturn (200, "text/plain", "Thanks for the update.");
+								}
+							});
 						return (true);
 					}
 				break;
 			case "get":
 				switch (theRequest.lowerpath) {
-					case "/": case "/now":
+					case "/": //12/7/26 by CC -- the home page, when there is one
+						if (config.urlHomePage !== undefined) {
+							getHomePage (function (err, theText) {
+								if (err) {
+									returnError (err.message);
+									}
+								else {
+									theRequest.httpReturn (200, "text/markdown; charset=utf-8", theText);
+									}
+								});
+							return (true);
+							}
+					case "/now": //what "/" shows too when there's no home page
 						var theText = myProductName + " v" + myVersion + ", " + new Date ().toString () + "\n";
 						theBlogs.forEach (function (blogRec) {
 							theText += "\n" + blogRec.urlFeed + " -> " + ((blogRec.urlSite === undefined) ? "(not read yet)" : blogRec.urlSite) + ((blogRec.whenLastFeedRead === undefined) ? "" : ", feed last read " + blogRec.whenLastFeedRead.toString ()) + ((blogRec.lastStats === undefined) ? "" : ", " + blogRec.lastStats.ctPosts + " posts");
@@ -667,7 +914,8 @@ function getBlogName (urlSite) { //the name of a blog's folder under the data fo
 					}
 				break;
 			}
-		return (false); //not consumed
+		theRequest.httpReturn (404, "text/plain", "Not found."); //12/7/26 by CC -- nothing answered before this, the request was left hanging
+		return (true);
 		}
 
 function startup () {
